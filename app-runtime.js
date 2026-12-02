@@ -8362,7 +8362,11 @@ const HERO_BIZ_KPI_ITEM_MAP = {
         return /^(auto|scroll|overlay)$/.test(overflow) ? main : document.scrollingElement
       }
 
-      function initJourneyCardAccordions(routeId) {
+      function getJourneyEntryKey(card) {
+        return card?.dataset.customerJourneyEntry ?? card?.dataset.leadJourneyEntry
+      }
+
+      function initJourneyCardAccordions(routeId, expandedEntry) {
         const isCustomerDetail = routeId === 'customer-detail'
         const cardSelector = isCustomerDetail
           ? '.customer-journey-timeline .customer-journey-item'
@@ -8511,7 +8515,12 @@ const HERO_BIZ_KPI_ITEM_MAP = {
         })
 
         timeline._collapseJourneyCards = collapseAll
-        summaries.forEach(syncSummaryAvailability)
+        summaries.forEach((summary) => {
+          syncSummaryAvailability(summary)
+          if (expandedEntry && getJourneyEntryKey(summary.card) === expandedEntry && !summary.button.hidden) {
+            setCardExpanded(summary, true, { instant: true })
+          }
+        })
         const observer = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => {
           entries.forEach(({ target }) => syncSummaryAvailability(summaries.get(target)))
         }) : null
@@ -12624,7 +12633,10 @@ const HERO_BIZ_KPI_ITEM_MAP = {
         pauseSessionDetailPlayback(false)
         sessionDetailState = { ...sessionDetailDefaultState }
         lastActiveTranscriptId = null
-        applySessionDetailRouteContext()
+        const journeyReturn = getSessionJourneyReturn()
+        if (journeyReturn?.example) applyCustomerExampleRecording(journeyReturn.example)
+        else applySessionDetailRouteContext()
+        bindSessionJourneyReturn(journeyReturn)
         updateSessionDetailAiView()
         bindSessionDetailEvents()
         updateSessionDetailUI()
@@ -14196,6 +14208,12 @@ const HERO_BIZ_KPI_ITEM_MAP = {
       const leadDetailCloudTones = ['blue', 'red', 'green', 'violet', 'amber']
       const leadDetailCloudSizes = ['xl', 'lg', 'lg', 'md', 'md', 'sm', 'sm']
       const leadDetailCloudOffsets = ['', ' offset-up', '', ' offset-down', '', ' offset-up', ' offset-down']
+      const leadRecordingPositionParam = 'leadRecordingPosition'
+      const leadDetailReturnParam = 'returnLeadDetail'
+      const customerLeadParam = 'customerLeadId'
+      const customerJourneyLeadParam = 'customerJourneyLeadId'
+      const customerRecordingPositionParam = 'customerRecordingPosition'
+      const customerDetailReturnParam = 'returnCustomerDetail'
 
       function getLeadDetailSelection() {
         const params = new URLSearchParams(window.location.search)
@@ -14226,8 +14244,33 @@ const HERO_BIZ_KPI_ITEM_MAP = {
         customerDetailSelection = { ...selection }
       }
 
+      function clearCustomerDetailParams(params) {
+        for (const key of ['customerExample', customerLeadParam, customerJourneyLeadParam, customerRecordingPositionParam]) {
+          params.delete(key)
+        }
+      }
+
+      function readCustomerDetailSelection(params) {
+        const id = params.get(customerLeadParam)
+        if (!id) return null
+        const leadIds = params.getAll(customerJourneyLeadParam)
+        return { id, aggregateLeadRecords: leadIds.map(leadId => ({ id: leadId })) }
+      }
+
       window.__openLeadCustomerDetail = (selection = {}) => {
         setCustomerDetailSelection(selection)
+        const url = new URL(window.location.href)
+        clearCustomerDetailParams(url.searchParams)
+        const lead = window.AIQCData?.getLead(selection.id)
+        if (lead) {
+          url.searchParams.set(customerLeadParam, lead.id)
+          for (const item of selection.aggregateLeadRecords || [lead]) {
+            url.searchParams.append(customerJourneyLeadParam, item.id)
+          }
+        }
+        url.searchParams.set('route', 'customer-detail')
+        url.searchParams.delete('leadsView')
+        window.history.replaceState(window.history.state, '', url.href)
         renderPage('customer-detail')
       }
 
@@ -14861,7 +14904,7 @@ const HERO_BIZ_KPI_ITEM_MAP = {
                   </div>
                   <div class="journey-call-id">
                     <span class="journey-call-id-label">录音ID</span>
-                    ${payload.historicalDemo ? `<span class="journey-call-id-value">${escapeHtml(entry.id)}</span>` : `<a
+                    <a
                       class="lead-journey-session-link"
                       data-lead-session-link="true"
                       data-session-id="${escapeHtml(entry.id)}"
@@ -14869,7 +14912,7 @@ const HERO_BIZ_KPI_ITEM_MAP = {
                       data-session-date="${escapeHtml(entry.time.slice(0, 10).replaceAll('-', '/'))}"
                       data-session-scene="${escapeHtml(entry.stage)}"
                       href="javascript:void(0)"
-                    ><span class="journey-call-id-value">${escapeHtml(entry.id)}</span><span class="journey-call-id-arrow" aria-hidden="true"></span></a>`}
+                    ><span class="journey-call-id-value">${escapeHtml(entry.id)}</span><span class="journey-call-id-arrow" aria-hidden="true"></span></a>
                   </div>
                 </div>
                 <div class="journey-axis" aria-hidden="true"><span class="journey-axis-dot"></span></div>
@@ -15406,7 +15449,7 @@ const HERO_BIZ_KPI_ITEM_MAP = {
         }
       }
 
-      function initCustomerJourneyFilter(transition) {
+      function initCustomerJourneyFilter(transition, restoredScope) {
         const board = pageHost.querySelector('.customer-journey-board')
         const timeline = board?.querySelector('.customer-journey-timeline')
         const overview = pageHost.querySelector('.customer-hero-flat-timeline')
@@ -15438,7 +15481,7 @@ const HERO_BIZ_KPI_ITEM_MAP = {
           .filter((card) => (card.dataset.customerJourneyScope || 'all') !== 'all')
           .filter((card) => Number(card.dataset.customerJourneyAudioCount) > 0)
           .map((card) => card.dataset.customerJourneyScope))
-        let selectedScope = 'all'
+        let selectedScope = recordedScopeKeys.has(restoredScope) ? restoredScope : 'all'
 
         const applyFilter = () => {
           scopeCards.forEach((card) => {
@@ -15561,19 +15604,21 @@ const HERO_BIZ_KPI_ITEM_MAP = {
         })
       }
 
-      function initCustomerDetailPage() {
+      function initCustomerDetailPage(position) {
+        const selection = readCustomerDetailSelection(new URLSearchParams(window.location.search))
+        if (window.AIQCData && selection) setCustomerDetailSelection(selection)
         const customerPayload = buildCustomerDetailPayload()
         applyCustomerDetailPayload(customerPayload)
         syncCustomerDetailDateDisplays()
         const transitionJourneyLayout = createCustomerJourneyTransition()
-        initCustomerJourneyFilter(transitionJourneyLayout)
+        initCustomerJourneyFilter(transitionJourneyLayout, position?.storeScope)
         syncJourneyCompactDateTimes()
         syncCustomerJourneyHeaderWidth()
         window.requestAnimationFrame(syncCustomerJourneyHeaderWidth)
         bindCustomerStoreEvolutionUI(transitionJourneyLayout)
         bindCustomerDetailEvolutionUI(transitionJourneyLayout)
         bindCustomerJourneyNodeNavigation()
-        bindLeadDetailSessionLinks(customerPayload)
+        bindJourneyRecordingLinks(customerPayload, 'customer-detail')
         syncCustomerIntentionStoreTones()
         initCustomerHeroJourneyToggle()
         renderCustomerAiPortraitGeneration(customerPayload)
@@ -16325,8 +16370,18 @@ const HERO_BIZ_KPI_ITEM_MAP = {
         setHtml('#leadDetailPublicProfile', renderLeadDetailPublicProfile(payload.publicProfile))
       }
 
-      function bindLeadDetailSessionLinks(payload) {
+      function bindJourneyRecordingLinks(payload, routeId) {
+        const fromCustomer = routeId === 'customer-detail'
+        const positionParam = fromCustomer ? customerRecordingPositionParam : leadRecordingPositionParam
+        const returnParam = fromCustomer ? customerDetailReturnParam : leadDetailReturnParam
         const sessionCustomer = payload?.customer || pageHost.querySelector('#leadDetailHeroTitle')?.textContent.trim() || '王先生'
+        const source = new URL(window.location.href)
+        source.pathname = new URL('./index.html', source).pathname
+        source.searchParams.set('route', routeId)
+        if (!fromCustomer && payload?.leadId) source.searchParams.set('leadId', payload.leadId)
+        source.searchParams.delete(positionParam)
+        const sourceId = fromCustomer && payload?.historicalDemo ? 'customerExample' : fromCustomer ? customerLeadParam : 'leadId'
+        const returnUrl = source.searchParams.get(sourceId) ? source.search + source.hash : ''
 
         pageHost.querySelectorAll('[data-lead-session-link]').forEach((node) => {
           const sessionId = node.dataset.sessionId || node.textContent.replace(/^录音ID:\s*/, '').trim()
@@ -16339,12 +16394,57 @@ const HERO_BIZ_KPI_ITEM_MAP = {
             sessionStore,
             sessionDate,
             sessionCustomer,
-            sessionScene
+            sessionScene,
+            [returnParam]: returnUrl
           }))
-          node.setAttribute('target', '_blank')
-          node.setAttribute('rel', 'noopener')
           node.setAttribute('aria-label', `打开录音详情 ${sessionId}`)
+          const rememberPosition = (event) => {
+            if (event.defaultPrevented || event.button > 1 || !returnUrl) return
+            const scroller = getJourneyScrollContainer()
+            if (!scroller) return
+            const card = node.closest('.journey-item')
+            const expandedCard = pageHost.querySelector('.journey-item.is-summary-expanded')
+            const position = { sessionId, entry: getJourneyEntryKey(card), expandedEntry: getJourneyEntryKey(expandedCard), scrollTop: scroller.scrollTop,
+              anchorTop: journeyAnchorTop(card || node, scroller) }
+            if (fromCustomer) position.storeScope = pageHost.querySelector('[data-customer-journey-scope][aria-pressed="true"]')?.dataset.customerJourneyScope
+            const origin = new URL(source)
+            origin.searchParams.set(positionParam, JSON.stringify(position))
+            const target = new URL(node.getAttribute('href'), origin)
+            target.searchParams.set(returnParam, origin.search + origin.hash)
+            node.href = target.href
+            if (event.button === 1 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+            try {
+              window.history.replaceState(window.history.state, '', origin.href)
+            } catch { /* The detail link still carries the position if the browser prevents a history update. */ }
+          }
+          node.addEventListener('click', rememberPosition)
+          node.addEventListener('auxclick', rememberPosition)
         })
+      }
+
+      function readJourneyRecordingPosition(params, routeId) {
+        const param = routeId === 'customer-detail' ? customerRecordingPositionParam : leadRecordingPositionParam
+        try {
+          const position = JSON.parse(params.get(param))
+          if (position?.sessionId && Number.isFinite(position.scrollTop) && Number.isFinite(position.anchorTop)) return position
+        } catch { /* A detail can open without a saved position. */ }
+        return null
+      }
+
+      function journeyAnchorTop(element, scroller) {
+        const containerTop = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top
+        return element.getBoundingClientRect().top - containerTop
+      }
+
+      function restoreJourneyRecordingPosition(position) {
+        const scroller = getJourneyScrollContainer()
+        const link = Array.from(pageHost.querySelectorAll('[data-lead-session-link]')).find((node) => (
+          node.dataset.sessionId === position.sessionId && getJourneyEntryKey(node.closest('.journey-item')) === position.entry
+        ))
+        if (!scroller || !link) return
+        scroller.scrollTop = position.scrollTop
+        scroller.scrollTop += journeyAnchorTop(link.closest('.journey-item') || link, scroller) - position.anchorTop
+        link.focus({ preventScroll: true })
       }
 
       function handleLeadDetailResize() {
@@ -16383,7 +16483,7 @@ const HERO_BIZ_KPI_ITEM_MAP = {
           window.requestAnimationFrame(syncLeadDetailTagCloudLayout)
         }
 
-        bindLeadDetailSessionLinks(leadPayload)
+        bindJourneyRecordingLinks(leadPayload, 'leads-detail')
         syncJourneyCompactDateTimes()
         syncLeadJourneyHeaderWidth()
         window.requestAnimationFrame(syncLeadJourneyHeaderWidth)
@@ -19515,6 +19615,65 @@ const HERO_BIZ_KPI_ITEM_MAP = {
         }
       }
 
+      function getSessionJourneyReturn() {
+        const params = new URLSearchParams(window.location.search)
+        const sessionId = params.get('sessionId')
+        const fromCustomer = params.has(customerDetailReturnParam)
+        const routeId = fromCustomer ? 'customer-detail' : 'leads-detail'
+        const returnUrl = params.get(fromCustomer ? customerDetailReturnParam : leadDetailReturnParam)
+        if (!sessionId || !returnUrl?.startsWith('?')) return null
+        const source = new URL(returnUrl, new URL('../leads/index.html', window.location.href))
+        if (source.searchParams.get('route') !== routeId) return null
+        const positionParam = fromCustomer ? customerRecordingPositionParam : leadRecordingPositionParam
+        const position = readJourneyRecordingPosition(source.searchParams, routeId)
+        if (source.searchParams.has(positionParam) && position?.sessionId !== sessionId) return null
+        if (!fromCustomer) {
+          const leadId = source.searchParams.get('leadId')
+          const recording = (window.AIQCData || window.AIQCLinkedDemo)?.getRecording(sessionId)
+          return leadId && (!recording?.leadId || recording.leadId === leadId) ? { source, fromCustomer } : null
+        }
+
+        const example = getCustomerDetailExample(source.searchParams.get('customerExample'))
+        const selection = readCustomerDetailSelection(source.searchParams)
+        const payload = example ? buildCustomerDetailPayload(example, example) : selection && window.AIQCData?.customerPayload(selection)
+        const entry = payload?.journeyEntries.find(record => record.id === sessionId)
+        if (!entry) return null
+        return { source, fromCustomer, example: example ? { ...entry, customer: payload.customer } : null }
+      }
+
+      function applyCustomerExampleRecording(example) {
+        const customer = maskDisplayName(example.customer)
+        window.AIQCDashboard.applyRecordingDetail({
+          audioId: example.id, store: example.store, advisorName: example.advisorName,
+          startTime: example.time, customerNameMasked: customer, scenario: example.stage,
+          associationLabel: '客户旅程演示会话', status: '—', durationMs: 0, intentLevel: example.intentLevel, carSeries: '—'
+        }, pageHost, sessionDetailState)
+        const setText = (selector, value) => {
+          const node = pageHost.querySelector(selector)
+          if (node) node.textContent = value
+        }
+        setText('#sessionDetailContextPill', `${customer} / ${example.stage} / 演示会话`)
+        setText('.session-ai-header .panel-title p', '客户旅程演示样例')
+        setText('.session-ai-sketch-text', example.summary || '暂无会话小结')
+        setText('.session-ai-intention-list', '')
+        setText('.session-ai-suggestion-card', example.action || '暂无跟进建议')
+        setText('#sessionAiTranscriptPanel .transcript-list', '该演示会话暂无转写文本。')
+      }
+
+      function bindSessionJourneyReturn(journeyReturn) {
+        const back = pageHost.querySelector('[data-session-detail-back]')
+        if (!back || !journeyReturn) return
+        const { source, fromCustomer } = journeyReturn
+        back.textContent = fromCustomer ? '返回客户详情' : '返回线索详情'
+        back.href = source.href
+        if (document.referrer !== source.origin + source.pathname + source.search || window.history.length < 2) return
+        back.addEventListener('click', (event) => {
+          if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+          event.preventDefault()
+          window.history.back()
+        })
+      }
+
       function renderDccHeroMetrics() {
         const container = document.getElementById('hero-metrics')
         if (!container) {
@@ -21859,7 +22018,8 @@ const HERO_BIZ_KPI_ITEM_MAP = {
               returnUrl.searchParams.set('route', 'leads')
               returnUrl.searchParams.set('leadsView', returnView)
               if (returnView === 'customers') returnUrl.searchParams.delete('focusLeadId')
-              ;['leadId', 'leadSource', 'leadReturnView', 'customerExample'].forEach((key) => returnUrl.searchParams.delete(key))
+              ;['leadId', 'leadSource', 'leadReturnView', leadRecordingPositionParam].forEach((key) => returnUrl.searchParams.delete(key))
+              clearCustomerDetailParams(returnUrl.searchParams)
               returnUrl.hash = 'leads'
               window.location.href = returnUrl.toString()
               return
@@ -21955,9 +22115,10 @@ const HERO_BIZ_KPI_ITEM_MAP = {
           url.searchParams.delete('leadId')
           url.searchParams.delete('leadSource')
           url.searchParams.delete('leadReturnView')
+          url.searchParams.delete(leadRecordingPositionParam)
         }
 
-        if (routeId !== 'customer-detail') url.searchParams.delete('customerExample')
+        if (routeId !== 'customer-detail') clearCustomerDetailParams(url.searchParams)
 
         if (routeId !== 'session-detail') {
           url.searchParams.delete('sessionId')
@@ -22070,16 +22231,12 @@ const HERO_BIZ_KPI_ITEM_MAP = {
           renderLeadsPage()
         }
 
-        if (activeRouteId === 'leads-detail') {
-          initLeadDetailPage()
-        }
-
-        if (activeRouteId === 'customer-detail') {
-          initCustomerDetailPage()
-        }
-
         if (activeRouteId === 'leads-detail' || activeRouteId === 'customer-detail') {
-          initJourneyCardAccordions(activeRouteId)
+          const position = readJourneyRecordingPosition(new URLSearchParams(window.location.search), activeRouteId)
+          if (activeRouteId === 'leads-detail') initLeadDetailPage()
+          else initCustomerDetailPage(position)
+          initJourneyCardAccordions(activeRouteId, position?.expandedEntry)
+          if (position) restoreJourneyRecordingPosition(position)
         }
 
         if (activeRouteId === 'dashboard' || activeRouteId === 'store-dashboard') {

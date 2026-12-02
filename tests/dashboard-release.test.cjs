@@ -5,7 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
-const linkedDemoVersion = '20261123-lead-list-return-v1';
+const detailVersion = '20261130-session-list-return-v1';
+const appVersion = '20261130-customer-recording-return-v2';
 const allTimeVersion = '20261124-all-time-data-v1';
 const chartVersion = '20261124-chart-palette-v1';
 const customerAggregateVersion = '20261124-customer-aggregate-names-v1';
@@ -53,10 +54,10 @@ for (const area of ['session', 'leads', 'store-dashboard', 'sales-dashboard', 'f
     const sharedVersions = {
       'shared/unified-data.js': allTimeVersion,
       'shared/chart-palette.js': chartVersion,
-      'shared/unified-dashboard.js': chartVersion,
-      'shared/linked-demo-data.js': linkedDemoVersion,
+      'shared/unified-dashboard.js': detailVersion,
+      'shared/linked-demo-data.js': detailVersion,
       'date-filter-component-utils.js': allTimeVersion,
-      'app-runtime.js': chartVersion
+      'app-runtime.js': appVersion
     };
     for (const [file, expectedVersion] of Object.entries(sharedVersions)) {
       assert.equal(new URL(urls[index(file)], 'https://prototype.example/').searchParams.get('v'), expectedVersion, file);
@@ -64,7 +65,7 @@ for (const area of ['session', 'leads', 'store-dashboard', 'sales-dashboard', 'f
     const html = fs.readFileSync(path.join(root, area, 'index.html'), 'utf8');
     const entry = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/g)].map(match => match[1]).find(url => url.split('?')[0] === './page.js');
     assert(entry, 'index must reference its own page bootstrap');
-    assert.equal(new URL(entry, 'https://prototype.example/').searchParams.get('v'), chartVersion);
+    assert.equal(new URL(entry, 'https://prototype.example/').searchParams.get('v'), appVersion);
     assert(index('shared/chart-palette.js') < index('shared/unified-dashboard.js'));
     if (area === 'leads') {
       assert.equal(new URL(urls[index('leads/leads-modern-runtime.js')], 'https://prototype.example/').searchParams.get('v'), customerAggregateVersion);
@@ -73,7 +74,7 @@ for (const area of ['session', 'leads', 'store-dashboard', 'sales-dashboard', 'f
       assert.equal(new URL(urls[index('device-management/visit-organization-filter.js')], 'https://prototype.example/').searchParams.get('v'), '20261110-organization-brand-options-v1');
     }
     if (area === 'session') {
-      assert.equal(new URL(urls[index('session/session-real-runtime.js')], 'https://prototype.example/').searchParams.get('v'), allTimeVersion);
+      assert.equal(new URL(urls[index('session/session-real-runtime.js')], 'https://prototype.example/').searchParams.get('v'), detailVersion);
     }
   });
 }

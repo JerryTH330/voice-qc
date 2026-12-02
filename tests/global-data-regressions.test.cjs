@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { setup } = require('./helpers/unified-dom.cjs');
 
-function list(kind, search = '') {
-  const h = setup('store', '', { file: `${kind}/index.html`, search: `?route=${kind}${search}` });
+function list(kind, search = '', storage) {
+  const h = setup('store', '', { file: `${kind}/index.html`, search: `?route=${kind}${search}`, storage });
   h.run('session-search-utils.js');
   h.run('shared/field-settings-interactions.js');
   h.run(kind === 'session' ? 'session/session-real-runtime.js' : 'leads/leads-modern-runtime.js');
@@ -31,6 +31,53 @@ for (const kind of ['session', 'leads']) test(`${kind}: missing focused ID stays
   h.click(kind === 'session' ? '[data-sr-reset]' : '[data-lr-reset]');
   assert(!h.window.location.search.includes(queryKey));
   assert((await exportedIds(h, kind)).length > 0);
+});
+
+test('returning from recording detail restores the original filtered list, page and scroll', () => {
+  const original = list('session');
+  original.click('[data-sr-trigger="brand"]');
+  original.click('[data-sr-option-key="brand"][data-sr-option-value="埃安"]');
+  original.click('[data-sr-collapse]');
+  original.click('[data-sr-trigger="date"]');
+  original.click('[data-sr-date-shortcut="last7"]');
+  original.click('[data-sr-date-apply]');
+  original.click('[data-sr-page-size-trigger]');
+  original.click('[data-sr-page-size="20"]');
+  original.click('[data-sr-page="2"]');
+  const table = h => h.host.querySelector('.session-list-table-wrap');
+  const rows = h => [...h.host.querySelectorAll('[data-session-real-row]')].map(row => row.dataset.sessionRealRow);
+  const filters = h => ['brand', 'date'].map(key => h.host.querySelector(`[data-sr-trigger="${key}"]`).textContent);
+  const before = rows(original);
+  assert.equal(before.length, 20);
+  table(original).scrollTop = 183;
+  table(original).scrollLeft = 420;
+  original.window.document.querySelector('main.main').scrollTop = 36;
+
+  original.click('[data-sr-detail]');
+  const detailUrl = new URL(original.window.location.href);
+  const returnToken = detailUrl.searchParams.get('recordingListReturn');
+  assert.equal(detailUrl.searchParams.get('sessionId'), before[0]);
+  assert.ok(returnToken);
+  const storage = Object.fromEntries(original.storage);
+  const detail = setup('store', '', {file: 'session/index.html', search: detailUrl.search, storage});
+  detail.run('session-search-utils.js');
+  detail.run('shared/field-settings-interactions.js');
+  detail.run('session/session-real-runtime.js');
+  detail.flush();
+  const back = detail.host.querySelector('[data-session-detail-back]');
+  const returnUrl = new URL(back.getAttribute('href'), detailUrl);
+  assert.equal(returnUrl.searchParams.get('route'), 'session');
+  assert(!returnUrl.searchParams.has('focusRecordingId'));
+  assert.equal(returnUrl.searchParams.get('recordingListReturn'), returnToken);
+
+  const restored = list('session', returnUrl.search.slice('?route=session'.length), storage);
+  assert.deepEqual(filters(restored), filters(original));
+  assert.equal(restored.host.querySelector('[data-sr-page].active').dataset.srPage, '2');
+  assert.equal(restored.host.querySelector('[data-sr-collapse]').getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(rows(restored), before);
+  assert.equal(table(restored).scrollTop, 183);
+  assert.equal(table(restored).scrollLeft, 420);
+  assert.equal(restored.window.document.querySelector('main.main').scrollTop, 36);
 });
 
 test('visit and test drive statuses are blue in both lead table views', () => {

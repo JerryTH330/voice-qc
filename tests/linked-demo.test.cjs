@@ -115,7 +115,11 @@ test('linked list navigation supplies matching dates and uses exact IDs even for
 test('demo details synchronize duration, transcript, intent, journey and reciprocal links', () => {
   const demo = dataContext().window.AIQCLinkedDemo;
   const nodes = new Map();
-  const host = { querySelector(selector) { if (!nodes.has(selector)) nodes.set(selector, { textContent: '', innerHTML: '' }); return nodes.get(selector); } };
+  const host = { querySelector(selector) {
+    if (selector === '[data-session-detail-back]') return null;
+    if (!nodes.has(selector)) nodes.set(selector, { textContent: '', innerHTML: '' });
+    return nodes.get(selector);
+  } };
   for (const record of [demo.recordings[0], demo.recordings.find(record => record.status === '模型分析中')]) {
     const player = {};
     demo.applyRecordingDetail(record, host, player);

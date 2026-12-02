@@ -271,6 +271,8 @@
   filterKeys.forEach(function (key) { state.selections[key] = []; });
   state.selections.status = global.AIQCData ? [] : ['已完成'];
   var entryParams = new URLSearchParams(global.location.search);
+  var listReturnParam = 'recordingListReturn';
+  var listReturnStoragePrefix = 'voice-qc-recording-list-return-v1:';
   var focusRecordingId = entryParams.has('focusRecordingId') ? entryParams.get('focusRecordingId').trim() : null;
   var linkedRecording = (global.AIQCData || global.AIQCLinkedDemo)?.getRecording(focusRecordingId);
   var entryScopeError = '';
@@ -1457,6 +1459,8 @@
   function renderShell() {
     var pageHost = document.getElementById('pageHost');
     if (!pageHost || getCurrentRoute() !== 'session') return;
+    var savedList = readListReturn(new URLSearchParams(global.location.search).get(listReturnParam));
+    if (savedList) restoreListFilters(savedList);
     pageHost.innerHTML =
       '<div class="page-stack session-real-root">' +
         '<section class="card session-filter-card badge-session-filter-card sr-filter-card"><div id="sessionRealFilterControls"></div></section>' +
@@ -1479,6 +1483,7 @@
     renderTable(getFilteredRecords());
     renderFieldSettings();
     bindEvents();
+    if (savedList) restoreListPosition(savedList);
   }
 
   function showToast(message, kind = 'info') {
@@ -1720,10 +1725,97 @@
     }, 700);
   }
 
+  function readListReturn(token) {
+    if (!token) return null;
+    try {
+      var saved = JSON.parse(global.sessionStorage.getItem(listReturnStoragePrefix + token));
+      return saved?.pathname === global.location.pathname && typeof saved.search === 'string' && saved.selections && saved.queries ? saved : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function saveListReturn(token, source, audioId) {
+    var main = document.querySelector('main.main');
+    var table = document.querySelector('.session-real-root .session-list-table-wrap');
+    try {
+      global.sessionStorage.setItem(listReturnStoragePrefix + token, JSON.stringify({
+        pathname: source.pathname, search: source.search, hash: source.hash, audioId: audioId,
+        selections: state.selections, queries: state.queries,
+        startDate: state.startDate, endDate: state.endDate, dimensionMode: state.dimensionMode, collapsed: state.collapsed,
+        page: state.page, pageSize: state.pageSize,
+        mainTop: main.scrollTop, tableTop: table.scrollTop, tableLeft: table.scrollLeft
+      }));
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function restoreListFilters(saved) {
+    filterKeys.forEach(function (key) {
+      if (Array.isArray(saved.selections[key])) state.selections[key] = saved.selections[key];
+    });
+    Object.keys(state.queries).forEach(function (key) {
+      if (typeof saved.queries[key] === 'string') state.queries[key] = saved.queries[key];
+    });
+    state.startDate = state.dateDraftStartDate = saved.startDate || '';
+    state.endDate = state.dateDraftEndDate = saved.endDate || '';
+    state.dimensionMode = saved.dimensionMode === 'geography' ? 'geography' : 'organization';
+    state.collapsed = saved.collapsed !== false;
+    state.page = Math.max(1, Number(saved.page) || 1);
+    if ([10, 20, 50].includes(saved.pageSize)) state.pageSize = saved.pageSize;
+    syncSessionDateView(state.startDate || state.endDate || dateBounds.latest);
+  }
+
+  function restoreListPosition(saved) {
+    var table = document.querySelector('.session-real-root .session-list-table-wrap');
+    document.querySelector('main.main').scrollTop = saved.mainTop || 0;
+    table.scrollTop = saved.tableTop || 0;
+    table.scrollLeft = saved.tableLeft || 0;
+    var detail = Array.from(table.querySelectorAll('[data-sr-detail]')).find(function (button) {
+      return button.dataset.srDetail === saved.audioId;
+    });
+    detail?.focus({ preventScroll: true });
+  }
+
+  function bindDetailBack() {
+    var back = document.querySelector('[data-session-detail-back]');
+    if (!back || back.dataset.srBound === 'true') return;
+    back.dataset.srBound = 'true';
+    var params = new URLSearchParams(global.location.search);
+    var saved = readListReturn(params.get(listReturnParam));
+    if (!saved || saved.audioId !== params.get('sessionId')) return;
+    var source = new URL(global.location.href);
+    source.search = saved.search;
+    source.hash = saved.hash;
+    back.href = source.pathname + source.search + source.hash;
+
+    // The normal in-tab return uses the original browser entry. The link also works if opened separately.
+    if (document.referrer !== source.origin + source.pathname + source.search || global.history.length < 2) return;
+    back.addEventListener('click', function (event) {
+      if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      global.history.back();
+    });
+  }
+
   function openDetail(audioId) {
     var record = records.find(function (item) { return item.audioId === audioId; });
     if (!record) return;
-    var url = new URL('../session/index.html', global.location.href);
+    var source = new URL(global.location.href);
+    var url = new URL(source.pathname, source);
+    var token = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+    source.searchParams.set('route', 'session');
+    source.searchParams.set(listReturnParam, token);
+    if (saveListReturn(token, source, audioId)) {
+      try {
+        global.history.replaceState(global.history.state, '', source.pathname + source.search + source.hash);
+      } catch (error) {
+        // The detail's return link can still restore the saved list if the browser restricts history updates.
+      }
+      url.searchParams.set(listReturnParam, token);
+    }
     url.searchParams.set('route', 'session-detail');
     url.searchParams.set('sessionId', record.audioId);
     url.searchParams.set('sessionStore', record.store);
@@ -2196,7 +2288,9 @@
     installQueued = true;
     global.setTimeout(function () {
       installQueued = false;
-      if (getCurrentRoute() === 'session' && document.getElementById('pageHost') && !document.querySelector('.session-real-root')) {
+      var route = getCurrentRoute();
+      if (route === 'session-detail') bindDetailBack();
+      else if (route === 'session' && document.getElementById('pageHost') && !document.querySelector('.session-real-root')) {
         renderShell();
       }
     }, 0);
@@ -2208,5 +2302,12 @@
   }
   global.addEventListener('popstate', installForCurrentRoute);
   global.addEventListener('hashchange', installForCurrentRoute);
+  global.addEventListener('pagehide', function () {
+    if (getCurrentRoute() !== 'session' || !document.querySelector('.session-real-root')) return;
+    var source = new URL(global.location.href);
+    var token = source.searchParams.get(listReturnParam);
+    var saved = readListReturn(token);
+    if (saved) saveListReturn(token, source, saved.audioId);
+  });
   installForCurrentRoute();
 })(window);

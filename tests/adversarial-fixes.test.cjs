@@ -139,6 +139,58 @@ test('customer insight all-time totals, drill evidence and report use the same e
   assert.equal(incomplete.records.length, 0);
 });
 
+test('customer insight keeps the selected store on new dates and falls back only when its organization is excluded', () => {
+  const dealer = {brand: '埃安', area: '大区一', zone: '战区一', province: '省一', city: '市一'};
+  const window = {
+    SalesStrategyModel: require('../客户洞察/v2/sales-strategy-model.js'),
+    InsightDemoTopics: require('../客户洞察/v2/simplified/demo-topics.js'),
+    InsightDateRange: insightDateRange,
+    __DEVICE_ORGANIZATION_DEALERS: [
+      {...dealer, dealerCode: '001', dealerName: '门店一'},
+      {...dealer, dealerCode: '002', dealerName: '门店二'}
+    ]
+  };
+  const modelFile = require.resolve('../客户洞察/v2/simplified/model.js');
+  vm.runInContext(fs.readFileSync(modelFile, 'utf8'), vm.createContext({window}), {filename: modelFile});
+  const model = window.InsightSimpleModel;
+  const scope = {...model.defaults(), template: 'not_arrived'};
+  const selection = {kind: 'customers', dimension: 'driver', targetName: '爱人'};
+  const regionId = '埃安::region::大区一';
+  const zoneId = regionId + '::zone::战区一';
+  const path = [
+    {level: 'region', id: regionId, name: '大区一'},
+    {level: 'zone', id: zoneId, name: '战区一'},
+    {level: 'store', id: '埃安::001', name: '门店一'}
+  ];
+  const record = (id, issuedAt, storeId) => ({
+    id, leadId: id, issuedAt, storeId, regionId, zoneId, brand: '埃安', visitState: false,
+    region: '大区一', zone: '战区一', store: storeId === '埃安::001' ? '门店一' : '门店二',
+    advisorId: `${storeId}-顾问`, advisor: '顾问', scene: scope.scenes[0], analysisState: 'ready',
+    actions: {}, annotations: {driver: [{name: '爱人'}]}
+  });
+  const fixture = [
+    record('old-date', model.shift(model.cutoff, -1), '埃安::001'),
+    record('new-date', model.cutoff, '埃安::001'),
+    record('other-store', model.cutoff, '埃安::002')
+  ];
+  const selectedDay = model.query({...scope, start: model.cutoff, end: model.cutoff}, false, fixture);
+  const eligibleAt = depth => Array.from(model.drill(selectedDay, selection, path.slice(0, depth)).result.records, item => item.id);
+  assert.deepEqual(eligibleAt(3), ['new-date']);
+  for (const depth of [2, 1, 0]) assert.deepEqual(eligibleAt(depth), ['new-date', 'other-store']);
+
+  const emptyDay = model.shift(model.cutoff, -2);
+  const empty = model.query({...scope, start: emptyDay, end: emptyDay}, false, fixture);
+  assert.deepEqual(Array.from(model.availableDrillPath(empty.scope, path)), path);
+  const emptyStore = model.drill(empty, selection, path);
+  assert.equal(emptyStore.level, 'advisor');
+  assert.equal(emptyStore.result.records.length, 0);
+
+  const otherStore = model.query({...scope, filters: {store: ['埃安::002'], organizationStores: ['埃安::002']}}, false, fixture);
+  const nearest = model.availableDrillPath(otherStore.scope, path);
+  assert.deepEqual(Array.from(nearest), path.slice(0, 2));
+  assert.deepEqual(Array.from(model.drill(otherStore, selection, nearest).result.records, item => item.id), ['other-store']);
+});
+
 test('customer insight leaves the main area empty until initialization', () => {
   const {document} = parseHTML(fs.readFileSync(require.resolve('../客户洞察/v2/index.html'), 'utf8'));
   assert.equal(document.querySelector('main.main').childElementCount, 0);

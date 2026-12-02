@@ -5,7 +5,7 @@
   const personnelKeys = ['patroler', 'governor'];
   const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 
-  function mount({ root, model, businessFilters, pathAction, fixedSubject = false, onChange = () => {}, onReset = () => {}, onBeforeChange = () => {} }) {
+  function mount({ root, model, businessFilters, pathAction, fixedSubject = false, initiallyCollapsed = true, onChange = () => {}, onReset = () => {}, onBeforeChange = () => {} }) {
     const document = root.ownerDocument;
     const window = document.defaultView || global;
     if (model.draft.advisor.length || model.applied.advisor.length) {
@@ -13,7 +13,7 @@
       model.apply();
       onChange({ advisorRemoved: true });
     }
-    let openKey = '', query = '', pinnedIds = [], collapsed = true, composing = false;
+    let openKey = '', query = '', pinnedIds = [], collapsed = initiallyCollapsed, composing = false;
     let collapseAnimation = null;
     let collapseTimer = null;
     let destroyed = false;

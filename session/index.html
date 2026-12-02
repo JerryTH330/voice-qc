@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="./page.css?v=20261028-date-field-width-v1" />
+    <link rel="stylesheet" href="./page.css?v=20261130-session-detail-back-v1" />
     <link rel="stylesheet" href="../shared/badge-list-components.css?v=20261109-list-tooltip-style-v1" />
     <link rel="stylesheet" href="../fixed-action-column.css?v=20261028-full-sync-v1" />
     <link rel="stylesheet" href="../shared/dimension-switcher.css?v=20261109-dimension-text-dark-v3" />
@@ -126,7 +126,7 @@
           <div class="page-stack session-detail-page">
             <div class="actions-inline session-detail-actions">
               <div class="session-detail-actions-main">
-                <button class="btn" data-route="session">返回录音列表</button>
+                <a class="btn session-detail-back-button" href="?route=session" data-session-detail-back>返回录音列表</a>
               </div>
               <div class="session-detail-actions-side">
                 <div class="mini-pill" id="sessionDetailRecordId">录音ID: 2087346017925713920</div>
@@ -499,7 +499,8 @@
     <script src="../unified-navigation-shell.js?v=20261124-retire-device-modules-v1"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="../shared/dimension-switcher.js?v=20261109-statistics-capsule-v2"></script>
-    <script src="./page.js?v=20261124-chart-palette-v1"></script>
+    <script src="../shared/insight-evidence-navigation.js?v=20261130-insight-evidence-return-v2"></script>
+    <script src="./page.js?v=20261130-customer-recording-return-v2"></script>
     <script src="../fixed-action-column.js?v=20261028-full-sync-v1"></script>
   </body>
 </html>

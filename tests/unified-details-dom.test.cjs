@@ -48,12 +48,55 @@ test('returning from a linked lead detail restores the originating list view wit
     assert.equal(params.get('focusLeadId'), returnView === 'leads' ? focusLeadId : null);
   }
 });
+test('recording detail returns to the exact lead, journey card and expanded summary', () => {
+  const id = 'LEAD-LINK-LINK-50-0058';
+  const original = detail('leads-detail', id, 'leads', { returnView: 'customers' });
+  const main = original.window.document.querySelector('main.main');
+  const style = original.window.getComputedStyle;
+  original.window.getComputedStyle = element => element === main ? { ...style(element), overflowY: 'auto' } : style(element);
+  original.click('[data-journey-card-toggle]');
+  main.scrollTop = 284;
+  const link = original.click('[data-lead-session-link]');
+  const recordingUrl = new URL(link.getAttribute('href'), original.window.location.href);
+  const originalUrl = new URL(original.window.location.href);
+  assert(!link.hasAttribute('target'));
+  assert.equal(recordingUrl.searchParams.get('sessionId'), link.dataset.sessionId);
+  const returnParams = new URLSearchParams(recordingUrl.searchParams.get('returnLeadDetail'));
+  assert.equal(returnParams.toString(), originalUrl.searchParams.toString());
+  const position = JSON.parse(originalUrl.searchParams.get('leadRecordingPosition'));
+  assert.equal(position.scrollTop, 284);
+  assert.equal(position.expandedEntry, position.entry);
+
+  const openRecording = search => setup('store', '', { file: 'session/index.html', search });
+  const recording = openRecording(recordingUrl.search);
+  const back = recording.host.querySelector('[data-session-detail-back]');
+  assert.equal(back.textContent, '返回线索详情');
+  const backUrl = new URL(back.getAttribute('href'));
+  assert.equal(backUrl.pathname, originalUrl.pathname);
+  assert.equal(backUrl.searchParams.toString(), originalUrl.searchParams.toString());
+  const returned = setup('store', '', { file: 'leads/index.html', search: backUrl.search });
+  assert.match(returned.host.querySelector('#leadDetailLeadId').textContent, new RegExp(id));
+  assert.equal(returned.host.querySelector('.lead-detail-back-button').textContent, '返回客户列表');
+  assert.equal(returned.host.querySelector('.is-summary-expanded')?.dataset.leadJourneyEntry, position.entry);
+
+  recordingUrl.searchParams.set('sessionId', 'another-recording');
+  const unrelated = openRecording(recordingUrl.search);
+  assert.equal(unrelated.host.querySelector('[data-session-detail-back]').textContent.trim(), '返回录音列表');
+});
 test('recording metadata and transcript survive tab changes for each real processing state',()=>{
   const base=setup('store'),rows=base.window.AIQCData.recordings;
   const examples=[rows.find(r=>!r.linkedDemo&&r.status==='已完成'),rows.find(r=>!r.linkedDemo&&r.status==='失败'),...['已完成','失败','录音上传中','录音转写中','模型分析中'].map(status=>rows.find(r=>r.linkedDemo&&r.status===status))];base.controller.destroy();
   for(const r of examples){
     assert(r);const h=detail('session-detail',r.audioId);
     assert.match(h.host.querySelector('#sessionDetailRecordId').textContent,new RegExp(r.audioId));
+    const actions = h.host.querySelector('.session-detail-actions-main');
+    assert.equal(actions.childElementCount, 1);
+    const back = actions.querySelector('a.session-detail-back-button');
+    assert.equal(back.textContent.trim(), '返回录音列表');
+    assert(!back.hasAttribute('data-route'));
+    const returnUrl = new URL(back.getAttribute('href'), h.window.location.href);
+    assert.equal(returnUrl.searchParams.get('route'), 'session');
+    assert(!returnUrl.searchParams.has('focusRecordingId'));
     assert.match(h.host.querySelector('.sop-result-list').textContent,/暂无/);
     const before=h.host.querySelector('#sessionAiTranscriptPanel .transcript-list').textContent;
     h.click('[data-session-ai-view="transcript"]');h.click('[data-session-ai-view="insight"]');
@@ -61,6 +104,38 @@ test('recording metadata and transcript survive tab changes for each real proces
     for(const id of ['sessionPlayToggle','sessionBack15','sessionForward15','sessionSpeedToggle','sessionProgressRange'])assert(h.host.querySelector('#'+id)?.disabled,id);
     assert(!h.host.querySelector('#sessionWaveform .waveform-bar'),'no invented audio waveform');
   }
+});
+test('insight evidence opens its exact demo excerpt and returns to its original view', () => {
+  const script = 'shared/insight-evidence-navigation.js';
+  const insight = setup('store', '', { file: 'session/index.html', search: '?route=session' });
+  insight.window.location.href = new URL('../客户洞察/v2/index.html?preview=one#card', insight.window.location.href).href;
+  insight.run(script);
+  const viewState = { scope: { start: '2026-06-01', end: '2026-06-20' }, filtersExpanded: true,
+    view: { route: { workspace: 'customers' } }, evidence: { origin: {}, recordId: 'DEMO-example', page: 2, scrollTop: 170 } };
+  const recording = { id: 'CI-DEMO-example-driver', text: '平常主要是我爱人开。', speaker: '客户',
+    store: '示例店', advisor: '演示顾问', scene: '首触跟进', leadDate: '2026-06-12' };
+  const navigation = insight.window.InsightEvidenceNavigation;
+  const { source, target, token } = navigation.remember(recording, viewState);
+  assert.equal(target.searchParams.get('sessionId'), recording.id);
+  assert.deepEqual(JSON.parse(JSON.stringify(navigation.read(token).viewState)), viewState);
+
+  const storage = Object.fromEntries(insight.storage);
+  const open = search => setup('store', '', { file: 'session/index.html', search, storage });
+  const matching = open(target.search);
+  matching.run(script);
+  const back = matching.host.querySelector('[data-session-detail-back]');
+  assert.equal(back.textContent, '返回证据弹窗');
+  assert.equal(new URL(back.getAttribute('href')).href, source.href);
+  const transcript = matching.host.querySelector('#sessionAiTranscriptPanel');
+  assert.equal(transcript.hidden, false);
+  assert.equal(transcript.querySelector('.bubble-copy').textContent, recording.text);
+  assert(matching.host.querySelector('#sessionPlayToggle').disabled);
+
+  target.searchParams.set('sessionId', 'another-recording');
+  const unrelated = open(target.search);
+  unrelated.run(script);
+  assert.equal(unrelated.host.querySelector('[data-session-detail-back]').textContent.trim(), '返回录音列表');
+  assert.doesNotMatch(unrelated.host.textContent, new RegExp(recording.text));
 });
 test('customer detail uses selected exact lead IDs and loaded recordings only',()=>{
   const h=detail('leads',''),d=h.window.AIQCData,l=d.leads.find(l=>!l.linkedDemo&&l.associationMissing);
@@ -70,6 +145,51 @@ test('customer detail uses selected exact lead IDs and loaded recordings only',(
   assert.equal(h.host.querySelectorAll('[data-lead-session-link]').length,0);
   assert.equal(h.host.querySelectorAll('[data-customer-ai-generate]').length,0);
   assert.doesNotMatch(h.host.textContent,/有两个孩子|苏州园区门店|N60/);
+});
+test('recording detail returns to the exact customer journey and restores its store and card', () => {
+  const original = setup('store', '', { file: 'leads/index.html', search: '?route=leads&leadsView=customers' });
+  const data = original.window.AIQCData;
+  const lead = data.getLead('LEAD-LINK-LINK-50-0058');
+  const [customer] = data.customers([lead]);
+  original.window.__openLeadCustomerDetail(customer);
+  const customerTitle = original.host.querySelector('#customerDetailHeroTitle').textContent;
+  const store = original.click('[data-customer-journey-scope]:not([data-customer-journey-scope="all"])');
+  original.click('[data-journey-card-toggle]');
+  const main = original.window.document.querySelector('main.main');
+  const style = original.window.getComputedStyle;
+  original.window.getComputedStyle = element => element === main ? { ...style(element), overflowY: 'auto' } : style(element);
+  main.scrollTop = 426;
+  const link = original.click('[data-lead-session-link]');
+  const recordingUrl = new URL(link.getAttribute('href'), original.window.location.href);
+  const returnParams = new URLSearchParams(recordingUrl.searchParams.get('returnCustomerDetail'));
+  const position = JSON.parse(returnParams.get('customerRecordingPosition'));
+  assert(!link.hasAttribute('target'));
+  assert.equal(returnParams.get('customerLeadId'), lead.id);
+  assert.deepEqual(returnParams.getAll('customerJourneyLeadId'), [lead.id]);
+  assert.equal(position.scrollTop, 426);
+  assert.equal(position.storeScope, store.dataset.customerJourneyScope);
+  assert.equal(position.sessionId, link.dataset.sessionId);
+  assert.equal(position.expandedEntry, position.entry);
+
+  const openRecording = search => setup('store', '', { file: 'session/index.html', search });
+  const detail = openRecording(recordingUrl.search);
+  const back = detail.host.querySelector('[data-session-detail-back]');
+  assert.equal(back.textContent, '返回客户详情');
+  const returnUrl = new URL(back.getAttribute('href'));
+  assert.equal(returnUrl.searchParams.toString(), returnParams.toString());
+  const restored = setup('store', '', { file: 'leads/index.html', search: returnUrl.search });
+  assert.equal(restored.host.querySelector('#customerDetailHeroTitle').textContent, customerTitle);
+  assert.equal(restored.host.querySelector('[data-customer-journey-scope][aria-pressed="true"]').dataset.customerJourneyScope, position.storeScope);
+  assert.equal(restored.host.querySelector('.is-summary-expanded')?.dataset.customerJourneyEntry, position.entry);
+  assert.equal(restored.host.querySelector('[data-lead-session-link]').dataset.sessionId, position.sessionId);
+
+  const other = data.leads.find(item => item.id !== lead.id && item.loadedRecordingCount > 0);
+  returnParams.delete('customerRecordingPosition');
+  returnParams.set('customerLeadId', other.id);
+  returnParams.set('customerJourneyLeadId', other.id);
+  recordingUrl.searchParams.set('returnCustomerDetail', '?' + returnParams);
+  const unrelated = openRecording(recordingUrl.search);
+  assert.equal(unrelated.host.querySelector('[data-session-detail-back]').textContent.trim(), '返回录音列表');
 });
 test('historical examples open their own complete journeys from the top of the customer list', () => {
   const list = setup('store', '', { file: 'leads/index.html', search: '?route=leads&leadsView=customers' });
@@ -148,7 +268,7 @@ test('historical examples open their own complete journeys from the top of the c
     assert.match(h.host.querySelector('#customerDetailStoreRecordingCoverage').textContent, /^门店录音覆盖：/);
     assert(!h.host.querySelector('.lead-customer-example-label'));
     assert(h.host.querySelector('[data-customer-ai-generate]'));
-    assert(!h.host.querySelector('[data-lead-session-link]'));
+    assert.equal(h.host.querySelectorAll('[data-lead-session-link]').length, fixture.recordings);
     const detailedSummaries = h.host.querySelectorAll('[data-example-journey-summary]');
     assert.equal(detailedSummaries.length, 1);
     const summary = detailedSummaries[0];
@@ -156,6 +276,16 @@ test('historical examples open their own complete journeys from the top of the c
     assert.equal(summary.querySelectorAll('p').length, 3);
     assert(summary.textContent.includes(summaryCard.querySelector('.customer-journey-store-name').textContent.split(' · ')[0]));
     assert.equal(summaryCard.querySelector('[data-journey-card-toggle]').getAttribute('aria-controls'), summary.id);
+    const recordingLink = summaryCard.querySelector('[data-lead-session-link]');
+    const recordingUrl = new URL(recordingLink.getAttribute('href'), h.window.location.href);
+    const recording = setup('store', '', { file: 'session/index.html', search: recordingUrl.search });
+    const back = recording.host.querySelector('[data-session-detail-back]');
+    assert.equal(back.textContent, '返回客户详情');
+    assert.equal(new URL(back.getAttribute('href')).search, search);
+    assert.equal(recording.host.querySelector('#sessionDetailRecordId').textContent, '录音ID: ' + recordingLink.dataset.sessionId);
+    assert.equal(recording.host.querySelector('.session-ai-sketch-text').textContent, summary.querySelector('p').textContent);
+    assert.match(recording.host.querySelector('#sessionDetailContextPill').textContent, /演示会话/);
+    assert(recording.host.querySelector('#sessionPlayToggle').disabled);
 
     h.run('shared/field-settings-interactions.js');
     h.run('leads/leads-modern-runtime.js');

@@ -81,7 +81,32 @@
   function organizationRecords() {
     return dealers.map(dealer => ({ dealer }));
   }
-  const filterFields = { brand: 'brand', region: 'region', zone: 'zone', province: 'province', city: 'city', store: 'storeId', patroler: 'patrolerId', governor: 'governorId', model: 'model' };
+  const organizationFilterFields = { brand: 'brand', region: 'region', zone: 'zone', province: 'province', city: 'city', store: 'storeId', patroler: 'patrolerId', governor: 'governorId' };
+  const filterFields = { ...organizationFilterFields, model: 'model' };
+  const storesByScope = dealers.map(storeFields);
+  const drillFields = scope => scope.organizationDimension === 'geography' ? geographyFields : organizationFields;
+
+  function availableDrillPath(scope, path) {
+    if (!path.length) return path;
+    const fields = drillFields(scope);
+    const filters = scope.filters || { brand: [scope.brand], region: scope.org === '全国' ? [] : [scope.org] };
+    const storeIds = Array.isArray(filters.organizationStores) ? new Set(filters.organizationStores) : null;
+    const restrictions = Object.entries(organizationFilterFields).filter(([key]) => filters[key]?.length);
+    let stores = storesByScope.filter(store => (!storeIds || storeIds.has(store.storeId))
+      && restrictions.every(([key, field]) => filters[key].includes(store[field])));
+    const available = [];
+    for (const entry of path) {
+      const field = fields.find(candidate => candidate.level === entry.level);
+      if (!field) continue;
+      // Availability follows the directory, even when the selected dates or cohort return zero samples.
+      const id = entry.level === 'advisor' ? entry.storeId : entry.id;
+      const key = entry.level === 'advisor' ? 'storeId' : field.id;
+      stores = stores.filter(store => store[key] === id);
+      if (!stores.length) break;
+      available.push(entry);
+    }
+    return available;
+  }
   function annotate(record) {
     if (cache.has(record.id)) return cache.get(record.id);
     // Add UT to this page's simulated model mix without changing shared strategy fixtures or cohort IDs.
@@ -224,29 +249,34 @@
     return { id: selection.targetId, name: selection.targetName, sub: topics[result.scope.stage][selection.dimension]?.label || '', records: [], count: 0, denominator: result.analysed.length, share: rate(0, result.analysed.length), aCount: 0, bCount: 0, aTotal, bTotal, aRate: result.compare ? rate(0, aTotal) : null, bRate: result.compare ? rate(0, bTotal) : null, delta: aTotal && bTotal ? 0 : null };
   }
   function drill(result, selection, path = []) {
-    const fields = result.scope.organizationDimension === 'geography' ? geographyFields : organizationFields;
+    const fields = drillFields(result.scope);
     const filters = result.scope.filters || {};
     // The top filters already restrict the population; drill only through levels below them.
     let offset = 0;
     fields.forEach((field, index) => { if (filters[field.level]?.length) offset = index + 1; });
     if (!result.scope.filters && result.scope.org && result.scope.org !== '全国' && result.scope.organizationDimension !== 'geography') offset = 1;
     let records = result.records;
-    let valid = path.length <= fields.length - offset;
-    for (let index = 0; index < path.length && valid; index++) {
-      const field = fields[offset + index], entry = path[index];
-      if (!field || entry.level !== field.level || !records.some(r => r[field.id] === entry.id)) { valid = false; break; }
-      records = records.filter(r => r[field.id] === entry.id);
+    let valid = true, deepest = -1;
+    for (const entry of path) {
+      const index = fields.findIndex(field => field.level === entry.level);
+      if (index <= deepest) { valid = false; break; }
+      deepest = index;
+      records = records.filter(r => r[fields[index].id] === entry.id);
     }
     if (!valid) records = [];
     const scoped = subset(result, records);
     const summary = summarize(scoped, selection);
-    const field = fields[offset + path.length];
+    const field = fields[Math.max(offset, deepest + 1)];
     const groups = new Map();
     if (valid && field) for (const record of records) {
       if (!groups.has(record[field.id])) groups.set(record[field.id], { id: record[field.id], name: record[field.name], records: [] });
       groups.get(record[field.id]).records.push(record);
     }
-    const children = [...groups.values()].map(group => ({ id: group.id, name: group.name, level: field.level, total: group.records.length, summary: summarize(subset(scoped, group.records), selection) }));
+    const children = [...groups.values()].map(group => ({
+      id: group.id, name: group.name, level: field.level, total: group.records.length,
+      ...(field.level === 'advisor' ? { storeId: group.records[0].storeId } : {}),
+      summary: summarize(subset(scoped, group.records), selection)
+    }));
     children.sort((a,b)=>(b.summary?.count||0)-(a.summary?.count||0)||a.name.localeCompare(b.name,'zh-CN'));
     return { valid, result: scoped, summary, children, level: field?.level || 'leads', levelLabel: field?.label || '线索', leads: field ? [] : (summary?.records || []) };
   }
@@ -260,5 +290,5 @@
     rows.sort((a,b) => (b.delta === null ? -1 : Math.abs(b.delta)) - (a.delta === null ? -1 : Math.abs(a.delta)) || a.index - b.index);
     return { upper, ticks, rows };
   }
-  return { ageLabel, dispatchExplanation, defaults, query, distribution, actions, subset, summarize, drill, comparisonChart, organizationFields, geographyFields, organizationRecords, topics, templates, matchesTemplate, inGroup, ageInDays, snapshotAt, minimumDispatchDate, sampleRecords: () => base.sampleRecords.map(annotate), models, scenes: { ...base.scenes, all: allScenes }, sceneLabels: base.sceneLabels, statuses: allStatuses, cutoff: base.cutoff, shift: base.shift, rate };
+  return { ageLabel, dispatchExplanation, defaults, query, distribution, actions, subset, summarize, drill, availableDrillPath, comparisonChart, organizationFields, geographyFields, organizationRecords, topics, templates, matchesTemplate, inGroup, ageInDays, snapshotAt, minimumDispatchDate, sampleRecords: () => base.sampleRecords.map(annotate), models, scenes: { ...base.scenes, all: allScenes }, sceneLabels: base.sceneLabels, statuses: allStatuses, cutoff: base.cutoff, shift: base.shift, rate };
 });

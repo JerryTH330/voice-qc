@@ -2,6 +2,20 @@
 @import url("../voice-qc-admin.css?v=20261028-full-sync-v1");
 @import url("../app-inline.css?v=20261028-full-sync-v1");
 
+.session-detail-page .session-detail-back-button {
+  min-height: 34px;
+  padding: 1px 15px;
+  color: #000;
+  line-height: normal;
+  text-decoration: none;
+}
+
+.session-detail-page .session-detail-back-button:hover { background: #fff; }
+.session-detail-page .session-detail-back-button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
 .session-list-table-wrap {
   box-sizing: border-box;
   width: calc(100% - 40px);

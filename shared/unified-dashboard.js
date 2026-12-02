@@ -496,7 +496,9 @@
       for(const selector of ['#sessionDetailSketchCloud','.session-ai-portrait-grid'])set(selector,'',true);
       set('.session-ai-intention-tags',`<span class="tag-pill">AI意向：${escape(record.intentLevel)}</span><span class="tag-pill">AI意向车系：${escape(record.carSeries)}</span>`,true);
       for(const selector of ['.session-ai-intention-list','#sessionAiTranscriptPanel .transcript-list'])set(selector,`<p class="muted-text">${escape(message)}</p>`,true);
-      set('.session-detail-actions-main',`<a class="btn" href="${escape(listUrl('recording',record.audioId))}">返回录音列表</a>${global.AIQCData.getLead(record.leadId)?`<a class="btn" href="${escape(detailUrl('lead',record.leadId))}">关联线索</a>`:'<span class="muted-text">线索关联缺失</span>'}`,true);
+      if(!host.querySelector('[data-session-detail-back]')){
+        set('.session-detail-actions-main',`<a class="btn" href="${escape(listUrl('recording',record.audioId))}">返回录音列表</a>${global.AIQCData.getLead(record.leadId)?`<a class="btn" href="${escape(detailUrl('lead',record.leadId))}">关联线索</a>`:'<span class="muted-text">线索关联缺失</span>'}`,true);
+      }
       playerState.duration=Math.floor(record.durationMs/1000);playerState.currentTime=0;
     }
     const resultStatus=['已完成','失败'].includes(record.status)?record.status:'—';

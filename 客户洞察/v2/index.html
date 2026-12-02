@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="../../shared/dimension-switcher.css?v=20261109-dimension-text-dark-v3">
   <link rel="stylesheet" href="../../shared/dashboard-filters.css?v=20261119-insight-platform-v1">
   <link rel="stylesheet" href="../../shared/page-view-tabs.css?v=20261125-page-view-tabs-v1">
-  <link rel="stylesheet" href="./simplified/page.css?v=20261127-profile-other-reverse-v1">
+  <link rel="stylesheet" href="./simplified/page.css?v=20261202-insight-cohort-green-v1">
   <link rel="stylesheet" href="./simplified/scope-controls.css?v=20261127-scope-help-popover-v1">
 </head>
 <body data-insight-entry="primary">
@@ -64,11 +64,25 @@
             </button>
           </div>
         </div>
-        <section id="comparePanel" class="ci-compare" aria-label="客群对比设置" hidden><div><strong>客群对比分析</strong><p>使用同一批下发线索和跟进时长对比；重叠线索从两组排除。</p></div><div class="ci-tools"><span id="groupSummary">A · 未到店 0 条 ｜ B · 已到店 0 条</span><button class="btn ghost" id="editGroups" type="button">调整状态</button><button class="ci-text" id="stopCompare" type="button">退出对比</button></div></section>
+        <section id="comparePanel" class="ci-compare" aria-label="客群对比设置" hidden>
+          <div>
+            <strong>客群对比分析</strong>
+            <p id="groupSummary">A · 未到店 0 条 ｜ B · 已到店 0 条</p>
+          </div>
+          <div class="ci-tools">
+            <button class="btn ghost badge-detail-table-action" id="editGroups" type="button">调整状态</button>
+            <button class="btn badge-detail-table-action ci-compare-exit" id="stopCompare" type="button">退出对比</button>
+          </div>
+        </section>
         <div id="analysisPanel" role="tabpanel" aria-labelledby="customerTab">
-          <nav class="ci-drill-navigation" id="drillNavigation" aria-label="分析路径" hidden></nav>
-          <div class="ci-analysis-toolbar"><div><h2 id="analysisTitle">不到店 · 客户画像总览</h2><p id="analysisDescription">查看客户画像分布，点击标签继续下钻。</p></div><div class="ci-tools" id="analysisControls"></div></div>
-          <div class="ci-context" id="analysisContext" aria-live="polite">当前人群672条 · 客户标签分析分母496条可分析线索 · 按线索ID去重</div>
+          <div class="ci-analysis-header" id="analysisHeader">
+            <nav class="ci-drill-navigation" id="drillNavigation" aria-label="分析路径" hidden></nav>
+            <div class="ci-analysis-toolbar">
+              <div class="ci-analysis-heading"><h2 id="analysisTitle">不到店 · 客户画像总览</h2><p id="analysisDescription">查看客户画像分布，点击标签继续下钻。</p></div>
+              <div class="ci-tools" id="analysisControls"></div>
+            </div>
+            <div class="ci-context" id="analysisContext" aria-live="polite">当前人群672条 · 客户标签分析分母496条可分析线索 · 按线索ID去重</div>
+          </div>
           <nav class="ci-profile-directory" id="profileDirectory" aria-label="全部画像维度"></nav>
           <section class="ci-profile-overview" id="profileOverview" aria-label="全部画像维度分析结果"></section>
           <section class="ci-comparison-visual" id="compareVisual" aria-label="分析图表" hidden><div class="ci-chart-toolbar"><div class="ci-chart-legend" id="chartLegend"><span><i class="ci-series-a" aria-hidden="true"></i>不到店 · 提及占比</span><small>分母为各组织范围内可分析线索 · 点击条形图下钻</small></div></div><div id="comparisonChart"><div class="ci-chart-axis-row"><span>客户标签</span><span class="ci-profile-detail-axis"><span>0</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></span><span>提及 / 可分析</span></div><div role="group" aria-label="提及占比条形图"><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="0" aria-label="下钻分析售后担忧：8.9%，44/496条"><span class="ci-chart-name"><strong>售后担忧</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:8.9%"></i></span><strong>8.9%</strong></span><span class="ci-chart-difference"><strong>44/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="1" aria-label="下钻分析续航担忧：8.3%，41/496条"><span class="ci-chart-name"><strong>续航担忧</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:8.3%"></i></span><strong>8.3%</strong></span><span class="ci-chart-difference"><strong>41/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="2" aria-label="下钻分析交付周期不满：7.9%，39/496条"><span class="ci-chart-name"><strong>交付周期不满</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:7.9%"></i></span><strong>7.9%</strong></span><span class="ci-chart-difference"><strong>39/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="3" aria-label="下钻分析价格敏感：7.5%，37/496条"><span class="ci-chart-name"><strong>价格敏感</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:7.5%"></i></span><strong>7.5%</strong></span><span class="ci-chart-difference"><strong>37/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="4" aria-label="下钻分析空间不满：7.1%，35/496条"><span class="ci-chart-name"><strong>空间不满</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:7.1%"></i></span><strong>7.1%</strong></span><span class="ci-chart-difference"><strong>35/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="5" aria-label="下钻分析质量担忧：6.0%，30/496条"><span class="ci-chart-name"><strong>质量担忧</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:6%"></i></span><strong>6.0%</strong></span><span class="ci-chart-difference"><strong>30/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="6" aria-label="下钻分析对比犹豫：5.0%，25/496条"><span class="ci-chart-name"><strong>对比犹豫</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:5%"></i></span><strong>5.0%</strong></span><span class="ci-chart-difference"><strong>25/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="7" aria-label="下钻分析配置不满：5.0%，25/496条"><span class="ci-chart-name"><strong>配置不满</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:5%"></i></span><strong>5.0%</strong></span><span class="ci-chart-difference"><strong>25/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="8" aria-label="下钻分析品牌不信任：5.0%，25/496条"><span class="ci-chart-name"><strong>品牌不信任</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:5%"></i></span><strong>5.0%</strong></span><span class="ci-chart-difference"><strong>25/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="9" aria-label="下钻分析服务不满：4.8%，24/496条"><span class="ci-chart-name"><strong>服务不满</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:4.8%"></i></span><strong>4.8%</strong></span><span class="ci-chart-difference"><strong>24/496</strong><em>下钻分析 →</em></span></button><button type="button" class="ci-compare-row ci-profile-detail-row" data-start-drill="10" aria-label="下钻分析金融方案不满：4.6%，23/496条"><span class="ci-chart-name"><strong>金融方案不满</strong><small>抗性点</small></span><span class="ci-profile-detail-plot"><span class="ci-profile-track" aria-hidden="true"><i class="ci-series-a" style="width:4.6%"></i></span><strong>4.6%</strong></span><span class="ci-chart-difference"><strong>23/496</strong><em>下钻分析 →</em></span></button></div><p class="ci-chart-caption">统一使用0–100%刻度；提及线索按线索ID去重。同一线索可提及多个标签。</p></div></section>
@@ -94,7 +108,20 @@
       </section>
   </template>
   <dialog id="detailDialog" class="ci-dialog badge-field-settings-drawer" aria-labelledby="detailTitle"><header class="badge-field-settings-head"><div><h2 id="detailTitle">分析详情</h2><p id="detailSubtitle"></p></div><button class="icon-btn platform-close-icon" data-close="detailDialog" type="button" aria-label="关闭详情"></button></header><div class="badge-field-settings-body" id="detailBody"></div><footer class="badge-field-settings-footer"><span id="detailFooterNote">核实后可作为策略草稿的依据</span><button class="btn primary" id="addFinding" type="button">加入策略草稿</button></footer></dialog>
-  <dialog id="groupDialog" class="ci-modal" aria-labelledby="groupTitle"><header class="badge-field-settings-head"><div><h2 id="groupTitle">选择对比客群</h2><p>选择不同线索状态对比，保持相同的数据范围。</p></div><button class="icon-btn platform-close-icon" data-close="groupDialog" type="button" aria-label="关闭分组设置"></button></header><div class="ci-modal-body"><div class="ci-group-grid" id="groupOptions"></div><p id="groupError" class="ci-warning" role="alert" hidden></p></div><footer class="badge-field-settings-footer"><button class="btn ghost" data-close="groupDialog" type="button">取消</button><button class="btn btn-primary" id="applyGroups" type="button">应用分组</button></footer></dialog>
+  <dialog id="groupDialog" class="ci-modal" aria-labelledby="groupTitle">
+    <header class="badge-field-settings-head">
+      <h2 id="groupTitle">选择对比客群</h2>
+      <button class="icon-btn platform-close-icon" data-close="groupDialog" type="button" aria-label="关闭分组设置"></button>
+    </header>
+    <div class="badge-field-settings-body ci-modal-body">
+      <div id="groupOptions"></div>
+      <p id="groupError" class="ci-warning" role="alert" hidden></p>
+    </div>
+    <footer class="badge-field-settings-footer">
+      <button class="btn ghost" data-close="groupDialog" type="button">取消</button>
+      <button class="btn primary" id="applyGroups" type="button">应用分组</button>
+    </footer>
+  </dialog>
   <dialog id="draftDialog" class="ci-dialog badge-field-settings-drawer" aria-labelledby="draftTitle"><header class="badge-field-settings-head"><div><h2 id="draftTitle">策略草稿</h2><p>保留分析依据，分别整理销售策略与运营策略。</p></div><button class="icon-btn platform-close-icon" data-close="draftDialog" type="button" aria-label="关闭策略草稿"></button></header><div class="badge-field-settings-body"><div id="draftItems"></div><form id="draftForm" class="ci-draft-form"><label>销售策略<textarea id="salesText" rows="3" placeholder="针对哪些客户，调整什么讲解、材料或销售方式？"></textarea></label><label>运营策略<textarea id="operationsText" rows="3" placeholder="哪些门店或动作需要辅导，执行标准是什么？"></textarea></label><div class="ci-group-grid"><label>负责人<input id="draftOwner" placeholder="填写负责人"></label><label>计划复盘日期<input id="draftReviewDate" type="date"></label></div></form><p class="ci-note">草稿仅保存在当前浏览器。分析项保留加入时的范围与证据；修改当前筛选不会覆盖草稿依据。演示数据不作为正式策略依据。</p></div><footer class="badge-field-settings-footer"><span id="draftStatus" role="status">尚未保存</span><div><button class="btn ghost" id="saveDraft" type="button">保存草稿</button><button class="btn primary" id="downloadDraft" type="button">下载草稿</button></div></footer></dialog>
   <div id="reportButtonParking" hidden><button class="btn primary badge-detail-table-action" id="generateReport" type="button">生成AI解读报告</button></div><dialog id="reportDialog" class="ci-dialog ci-report-dialog badge-field-settings-drawer" aria-labelledby="reportTitle"><header class="badge-field-settings-head"><div><h2 id="reportTitle">AI解读报告中心</h2><p>固定模板解读 · 提交时锁定范围 · 演示后台任务</p></div><button class="icon-btn platform-close-icon" data-close="reportDialog" type="button" aria-label="关闭报告中心"></button></header><div class="badge-field-settings-body" data-report-body></div><footer class="badge-field-settings-footer"><span>报告使用提交时的数据快照，不随当前筛选变化。</span><button class="btn ghost" data-close="reportDialog" type="button">关闭</button></footer></dialog>
   <script src="../../unified-navigation-shell.js?v=20261124-retire-device-modules-v1"></script>
@@ -103,12 +130,12 @@
   <script src="../../date-filter-component-utils.js?v=20261119-insight-platform-v1"></script>
   <script src="./simplified/date-range.js?v=20261124-insight-all-time-v1"></script>
   <script src="../../device-management/organization-data.js?v=20261120-aion-province-v1"></script>
-  <script src="./simplified/model.js?v=20261124-insight-all-time-v1"></script>
+  <script src="./simplified/model.js?v=20261130-insight-navigation-v1"></script>
   <script src="../../shared/dimension-switcher.js?v=20261119-filter-integration-v1"></script>
   <script src="../../device-management/visit-organization-filter.js?v=20261110-organization-brand-options-v1"></script>
-  <script src="../../store-dashboard/organization-filter.js?v=20261119-insight-filter-order-v1"></script>
+  <script src="../../store-dashboard/organization-filter.js?v=20261130-insight-evidence-return-v2"></script>
   <script src="../../store-dashboard/business-filters.js?v=20261102-scene-filter-style-v6"></script>
-  <script src="./simplified/factory-filters.js?v=20261119-insight-filter-order-v1"></script>
+  <script src="./simplified/factory-filters.js?v=20261130-insight-evidence-return-v2"></script>
   <script src="../../factory-dashboard/organization-filter.js?v=20261109-dashboard-path-labels-v1"></script>
   <script src="./simplified/scope-filters.js?v=20261116-cohort-v4"></script>
   <script src="./simplified/report-model.js?v=20261117-product-sentiment-v1"></script>
@@ -119,6 +146,7 @@
   <script src="./simplified/profile-rotation.js?v=20261120-insight-profile-rotation-v2"></script>
   <script src="./vendor/echarts-6.1.0/echarts.common.min.js"></script>
   <script src="./simplified/profile-donut.js?v=20261127-profile-entry-timing-v1"></script>
-  <script src="./simplified/page.js?v=20261127-profile-other-synced-exit-v1"></script>
+  <script src="../../shared/insight-evidence-navigation.js?v=20261130-insight-evidence-return-v2"></script>
+  <script src="./simplified/page.js?v=20261202-insight-summary-rotation-v1"></script>
 </body>
 </html>

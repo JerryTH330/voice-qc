@@ -330,8 +330,10 @@
     const portrait = completed ? [['需求特征', record.summary], ['关注车型', record.carSeries], ['到访场景', record.scenario], ['地区', `${record.province} ${record.city}`]] : [['处理状态', visit.status], ['待处理原因', visit.detailText]];
     setHtml('.session-ai-portrait-grid', portrait.map(([label, value]) => `<div class="session-ai-portrait-item"><div class="session-ai-portrait-head"><span class="session-ai-portrait-title">${escape(label)}</span></div><div class="session-ai-portrait-lines"><div class="session-ai-portrait-line"><span>${escape(value)}</span></div></div></div>`).join(''));
     setHtml('#sessionAiTranscriptPanel .transcript-list', record.transcript.length ? record.transcript.map((segment, index) => `<div class="bubble ${index % 2 ? 'customer' : 'sales'} transcript-bubble" data-session-transcript-id="seg-${index + 1}" data-session-transcript-time="${segment.time}" tabindex="0" role="button"><div class="bubble-head"><span>${escape(segment.speaker)} · ${pad(Math.floor(segment.time / 60))}:${pad(segment.time % 60)}</span></div><div class="bubble-copy"${index === 0 ? ' id="sessionDetailGreeting"' : ''}>${escape(segment.text)}</div></div>`).join('') : `<p class="muted-text">${escape(resultText)}</p>`);
-    const actions = host.querySelector('.session-detail-actions-main');
-    if (actions) actions.innerHTML = `<a class="btn" href="${escape(listUrl('recording', record.audioId))}">返回录音列表</a><a class="btn" href="${escape(listUrl('lead', record.leadId))}">关联线索</a><a class="btn" href="${escape(listUrl('visit', visit.businessId))}">关联到访</a>${visit.badgeSn ? `<a class="btn" href="${escape(badgeUrl(visit.badgeSn, visit.date))}">工牌记录</a>` : ''}`;
+    if (!host.querySelector('[data-session-detail-back]')) {
+      const actions = host.querySelector('.session-detail-actions-main');
+      if (actions) actions.innerHTML = `<a class="btn" href="${escape(listUrl('recording', record.audioId))}">返回录音列表</a><a class="btn" href="${escape(listUrl('lead', record.leadId))}">关联线索</a><a class="btn" href="${escape(listUrl('visit', visit.businessId))}">关联到访</a>${visit.badgeSn ? `<a class="btn" href="${escape(badgeUrl(visit.badgeSn, visit.date))}">工牌记录</a>` : ''}`;
+    }
   }
   function buildOrganizationView(base) {
     if (!base) return base;

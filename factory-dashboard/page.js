@@ -8,7 +8,7 @@ window.__AI_QC_DEFAULT_ROUTE = 'factory-dashboard';
     "../device-management/organization-data.js?v=20261028-full-sync-v1",
     "../session/real-recording-data.js?v=20261028-full-sync-v1",
     "../leads/real-lead-data.js?v=20261028-full-sync-v1",
-    "../shared/linked-demo-data.js?v=20261123-lead-list-return-v1",
+    "../shared/linked-demo-data.js?v=20261130-session-list-return-v1",
     "../shared/badge-history-data.js?v=20261028-full-sync-v1",
     "../shared/unified-data.js?v=20261124-all-time-data-v1",
     "../dashboard-filter-utils.js",
@@ -24,8 +24,8 @@ window.__AI_QC_DEFAULT_ROUTE = 'factory-dashboard';
     "../store-dashboard/business-filters.js?v=20261102-scene-filter-style-v6",
     "../shared/dimension-switcher.js?v=20261028-full-sync-v1",
     "../shared/chart-palette.js?v=20261124-chart-palette-v1",
-    "../shared/unified-dashboard.js?v=20261124-chart-palette-v1",
-    "../app-runtime.js?v=20261124-chart-palette-v1"
+    "../shared/unified-dashboard.js?v=20261130-session-list-return-v1",
+    "../app-runtime.js?v=20261130-customer-recording-return-v2"
 ];
   const loadNext = (index) => {
     if (index >= scripts.length) return;
