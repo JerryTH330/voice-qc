@@ -171,6 +171,16 @@
     return '';
   }
 
+  // 侧栏先加载入口 HTML，之后页面才补充 route、storeId 等参数。
+  // 让入口随导航版本更新，避免重新命中旧的无参数页面。
+  const versionedPages = new Set(['factory-dashboard', 'dashboard', 'sales-dashboard', 'session']);
+  function navigationHref(item) {
+    const target = new URL(item.path, appRootUrl);
+    const version = scriptUrl.searchParams.get('v');
+    if (version && versionedPages.has(item.page)) target.searchParams.set('v', version);
+    return target.href;
+  }
+
   function renderNavigation() {
     if (!navigationRoot) return;
     const currentPage = getCurrentNavigationPage();
@@ -183,7 +193,7 @@
             const active = item.page === currentPage;
             const deviceAttributes = item.route ? ` data-route="${item.route}"` : '';
             const deviceClass = item.route ? ' device-nav' : '';
-            return `<button class="nav-item nav-button${deviceClass}${active ? ' active' : ''}" type="button" data-page="${item.page}" data-href="${new URL(item.path, appRootUrl).href}"${deviceAttributes}${active ? ' aria-current="page"' : ''}>${item.icon}<span class="nav-text">${item.label}</span></button>`;
+            return `<button class="nav-item nav-button${deviceClass}${active ? ' active' : ''}" type="button" data-page="${item.page}" data-href="${navigationHref(item)}"${deviceAttributes}${active ? ' aria-current="page"' : ''}>${item.icon}<span class="nav-text">${item.label}</span></button>`;
           }).join('')}
         </div>
       </div>

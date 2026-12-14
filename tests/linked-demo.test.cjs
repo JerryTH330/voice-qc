@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 function dataContext(search = '', today) {
   const context = vm.createContext({ window: { location: { search } }, URLSearchParams, console,
     ...(today ? { Date: class extends Date { constructor(...args) { super(...(args.length ? args : [today])); } } } : {}) });
-  for (const file of ['leads/organization-data.js', 'shared/organization-directory.js', 'device-management/organization-data.js', 'session/real-recording-data.js', 'leads/real-lead-data.js', 'shared/linked-demo-data.js']) vm.runInContext(read(file), context, { filename: file });
+  for (const file of ['leads/organization-data.js', 'shared/organization-directory.js', 'device-management/organization-data.js', 'shared/recording-data-model.js', 'session/real-recording-data.js', 'leads/real-lead-data.js', 'shared/linked-demo-data.js']) vm.runInContext(read(file), context, { filename: file });
   return context;
 }
 const plain = value => JSON.parse(JSON.stringify(value));

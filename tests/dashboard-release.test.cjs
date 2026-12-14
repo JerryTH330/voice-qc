@@ -5,16 +5,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
-const detailVersion = '20261130-session-list-return-v1';
-const appVersion = '20261130-customer-recording-return-v2';
+const appVersion = '20261214-scene-return-v1';
 const allTimeVersion = '20261124-all-time-data-v1';
 const chartVersion = '20261124-chart-palette-v1';
-const customerAggregateVersion = '20261124-customer-aggregate-names-v1';
 const factSources = [
   'leads/organization-data.js',
   'shared/organization-directory.js',
   'device-management/organization-data.js',
-  'session/real-recording-data.js',
+  'shared/recording-data-model.js', 'session/real-recording-data.js',
   'leads/real-lead-data.js',
   'shared/linked-demo-data.js',
   'shared/badge-history-data.js'
@@ -43,6 +41,12 @@ for (const area of ['session', 'leads', 'store-dashboard', 'sales-dashboard', 'f
       assert(value >= 0, `entry does not load ${file}`);
       return value;
     };
+    const demo = 'shared/cloud-recording-demo.js';
+    if (area === 'leads') assert(!files.includes(demo));
+    else {
+      assert(index('shared/linked-demo-data.js') < index(demo));
+      assert(index(demo) < index('shared/unified-data.js'));
+    }
     for (const source of factSources) {
       assert(index(source) < index('shared/unified-data.js'), `${source} must load before shared facts`);
     }
@@ -52,10 +56,10 @@ for (const area of ['session', 'leads', 'store-dashboard', 'sales-dashboard', 'f
     assert(index('date-filter-component-utils.js') < index('shared/unified-dashboard.js'));
     assert(index('shared/unified-dashboard.js') < index('app-runtime.js'));
     const sharedVersions = {
-      'shared/unified-data.js': allTimeVersion,
+      'shared/unified-data.js': appVersion,
       'shared/chart-palette.js': chartVersion,
-      'shared/unified-dashboard.js': detailVersion,
-      'shared/linked-demo-data.js': detailVersion,
+      'shared/unified-dashboard.js': appVersion,
+      'shared/linked-demo-data.js': appVersion,
       'date-filter-component-utils.js': allTimeVersion,
       'app-runtime.js': appVersion
     };
@@ -68,13 +72,13 @@ for (const area of ['session', 'leads', 'store-dashboard', 'sales-dashboard', 'f
     assert.equal(new URL(entry, 'https://prototype.example/').searchParams.get('v'), appVersion);
     assert(index('shared/chart-palette.js') < index('shared/unified-dashboard.js'));
     if (area === 'leads') {
-      assert.equal(new URL(urls[index('leads/leads-modern-runtime.js')], 'https://prototype.example/').searchParams.get('v'), customerAggregateVersion);
+      assert.equal(new URL(urls[index('leads/leads-modern-runtime.js')], 'https://prototype.example/').searchParams.get('v'), appVersion);
     }
     if (area === 'factory-dashboard') {
       assert.equal(new URL(urls[index('device-management/visit-organization-filter.js')], 'https://prototype.example/').searchParams.get('v'), '20261110-organization-brand-options-v1');
     }
     if (area === 'session') {
-      assert.equal(new URL(urls[index('session/session-real-runtime.js')], 'https://prototype.example/').searchParams.get('v'), detailVersion);
+      assert.equal(new URL(urls[index('session/session-real-runtime.js')], 'https://prototype.example/').searchParams.get('v'), appVersion);
     }
   });
 }

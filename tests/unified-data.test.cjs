@@ -8,7 +8,7 @@ function setup() {
   const context = vm.createContext({ window: {}, URLSearchParams, Date: class extends Date {
     constructor(...args) { super(...(args.length ? args : ['2026-10-20T12:00:00+08:00'])); }
   } });
-  for (const file of ['leads/organization-data.js', 'shared/organization-directory.js', 'device-management/organization-data.js', 'session/real-recording-data.js', 'leads/real-lead-data.js', 'shared/linked-demo-data.js', 'shared/badge-history-data.js','shared/unified-data.js']) {
+  for (const file of ['leads/organization-data.js', 'shared/organization-directory.js', 'device-management/organization-data.js', 'shared/recording-data-model.js', 'session/real-recording-data.js', 'leads/real-lead-data.js', 'shared/linked-demo-data.js', 'shared/badge-history-data.js','shared/unified-data.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
   }
   return context.window.AIQCData;

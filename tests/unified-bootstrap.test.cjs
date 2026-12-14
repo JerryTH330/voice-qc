@@ -47,7 +47,7 @@ for (const area of areas) {
     if (unified) {
       assert(at('leads/organization-data.js') < at('shared/organization-directory.js'));
       assert(at('shared/organization-directory.js') < at('device-management/organization-data.js'));
-      for (const dependency of ['session/real-recording-data.js', 'leads/real-lead-data.js', 'shared/linked-demo-data.js', 'shared/badge-history-data.js']) {
+      for (const dependency of ['shared/recording-data-model.js', 'session/real-recording-data.js', 'leads/real-lead-data.js', 'shared/linked-demo-data.js', 'shared/badge-history-data.js']) {
         assert(at(dependency) < at('shared/unified-data.js'), `${dependency} must load before shared facts`);
       }
       assert(at('shared/unified-data.js') < at('shared/unified-dashboard.js'));
@@ -110,10 +110,30 @@ test('device entry preserves its original dependencies and versions its current 
     if (position) assert(index(legacy[position - 1]) < index(file), `${legacy[position - 1]} must load before ${file}`);
   });
   if (files.includes('shared/unified-data.js')) {
-    for (const dependency of ['session/real-recording-data.js', 'leads/real-lead-data.js', 'shared/linked-demo-data.js', 'shared/badge-history-data.js']) {
+    for (const dependency of ['shared/recording-data-model.js', 'session/real-recording-data.js', 'leads/real-lead-data.js', 'shared/linked-demo-data.js', 'shared/badge-history-data.js']) {
       assert(index(dependency) < index('shared/unified-data.js'));
     }
     assert(index('shared/unified-data.js') < index('device-management/page.js'));
   }
   assert.equal(cacheVersion(urls[index('device-management/page.js')]), '20261124-retire-device-modules-v1', 'device page must use the current fix version');
+});
+
+test('sidebar switches between dashboards and recordings bypass stale unversioned HTML', () => {
+  const {parseHTML} = require('linkedom');
+  const targets = ['factory-dashboard','store-dashboard','sales-dashboard','session'];
+  const shell = fs.readFileSync(path.join(root,'unified-navigation-shell.js'),'utf8');
+  for (const area of targets) {
+    const {document,window} = parseHTML(fs.readFileSync(path.join(root,area,'index.html'),'utf8'));
+    window.location = new URL('http://localhost/preview/'+area+'/index.html?route=dashboard&storeId=example');
+    const src = new URL(document.querySelector('script[src*="unified-navigation-shell.js"]').getAttribute('src'),window.location);
+    Object.defineProperty(document,'currentScript',{value:{src:src.href},configurable:true});
+    vm.runInNewContext(shell,{window,document,URL,console});
+    for (const target of targets) {
+      const page = target === 'store-dashboard' ? 'dashboard' : target;
+      const href = new URL(document.querySelector('[data-page="'+page+'"][data-href]').dataset.href);
+      assert.equal(href.pathname,'/preview/'+target+'/index.html');
+      assert.equal(href.searchParams.has('storeId'),false);
+      assert.equal(href.searchParams.get('v'),cacheVersion(src.href),area+' to '+target);
+    }
+  }
 });

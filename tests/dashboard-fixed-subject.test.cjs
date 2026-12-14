@@ -45,7 +45,7 @@ test('store business controls and every result stay within its explicit store th
   a.destroy();
 });
 
-test('sales has only date and keeps the same advisor when changing source, date and reset',()=>{
+test('sales keeps the same advisor when changing source, scene, date and reset',()=>{
   const h=setup('sales','advisor'),a=h.controller,advisor=a.subject.advisor;
   assert(a.result.recordings.length>0);
   assert(a.result.recordings.every(row=>row.advisorKey===advisor.advisorKey && row.source==='工牌'));
@@ -61,13 +61,19 @@ test('sales has only date and keeps the same advisor when changing source, date 
   h.click('[data-route="sales-dcc"]');
   const cloud=h.window.__unifiedDashboardController;
   assert.equal(cloud.subject.advisor.advisorKey,advisor.advisorKey);
-  assert.equal(cloud.result.recordings.length,0);
+  assert.equal(cloud.result.recordings.length,12);
+  assert.equal(cloud.result.leads.length,12);
+  assert(cloud.result.recordings.every(r=>r.advisorKey===advisor.advisorKey && r.source==='云外呼'));
+  h.click('[data-ssb-trigger="scene"]');
+  h.click('[data-ssb-option="首触跟进"]');
   assert.equal(cloud.result.leads.length,0);
+  assert.equal(cloud.result.recordings.length,0);
   assert.equal(h.host.querySelector('#profile-name').textContent,advisor.advisorName);
   assert(!h.host.querySelector('.dashboard-fixed-scope'));
   h.click('[data-unified-reset]');
   assert.equal(cloud.subject.advisor.advisorKey,advisor.advisorKey);
-  assert.equal(cloud.result.recordings.length,0);
+  assert.equal(cloud.result.recordings.length,12);
+  assert.deepEqual(plain(cloud.state.scenes),[]);
   h.click('[data-route="sales-advisor"]');
   const badge=h.window.__unifiedDashboardController;
   assert.equal(badge.subject.advisor.advisorKey,advisor.advisorKey);

@@ -95,12 +95,17 @@ for (const status of processStates) {
   });
 }
 
-test('reset keeps the existing completed default without restoring a process filter', () => {
+test('reset restores all outcomes and the original cloud recording scope', () => {
   const h = list('录音转写中');
   h.click('[data-sr-reset]');
   const options = openResultMenu(h);
   assert.deepEqual(options.map(option => option.dataset.srOptionValue), ['已完成', '失败']);
-  assert.deepEqual(options.filter(option => option.getAttribute('aria-selected') === 'true').map(option => option.dataset.srOptionValue), ['已完成']);
+  assert.deepEqual(options.filter(option => option.getAttribute('aria-selected') === 'true').map(option => option.dataset.srOptionValue), []);
+  const rows = h.window.AIQCData.recordings;
+  assert.equal(h.host.querySelector('#sessionRealCount').textContent, String(rows.length));
+  h.click('[data-sr-trigger="scenario"]');
+  h.click('[data-sr-scenario-group="云外呼"]');
+  assert.equal(h.host.querySelector('#sessionRealCount').textContent, String(rows.filter(r => r.source === '云外呼').length));
 });
 
 test('reset after hiding analysis result keeps all outcomes and exports the same scope', async () => {

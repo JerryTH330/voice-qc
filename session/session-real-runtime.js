@@ -8,26 +8,11 @@
   var dealers = Array.isArray(global.__DEVICE_ORGANIZATION_DEALERS)
     ? global.__DEVICE_ORGANIZATION_DEALERS.slice()
     : [];
-  var dealerMap = new Map();
-  dealers.forEach(function (dealer) {
-    dealerMap.set(String(dealer.brand) + '::' + String(dealer.dealerCode), dealer);
-  });
 
-  var scenarioDefinitions = [
-    { value: '首触跟进', label: '首触跟进', source: '云外呼' },
-    { value: '邀约到店', label: '邀约到店', source: '云外呼' },
-    { value: '排程确认', label: '排程确认', source: '云外呼' },
-    { value: '销售接待', label: '销售接待', source: '工牌' },
-    { value: '试乘试驾', label: '试乘试驾', source: '工牌' }
-  ];
   var intentOptions = ['高', '中', '低', '无', '无法判断'];
   var brandOptions = ['传祺', '埃安'];
   var statusOptions = ['已完成', '失败'];
   var sourceTypeOptions = ['实体卡', '虚拟号', '工作号'];
-  var sourceOptions = Array.isArray(data.sources) && data.sources.length
-    ? data.sources.filter(function (value) { return value && value !== '未知'; })
-    : ['云外呼', '工牌'];
-  var customerPhoneCache = new Map();
 
   function analysisResult(record) {
     return statusOptions.includes(record.status) ? record.status : '';
@@ -41,15 +26,6 @@
     var url = new URL(global.location.href);
     keys.forEach(function (key) { url.searchParams.delete(key); });
     global.history.replaceState(null, '', url.pathname + url.search + url.hash);
-  }
-
-  function decodeSeriesLabel(value) {
-    return text(value)
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/&#160;/g, ' ')
-      .replace(/&amp;/g, '&')
-      .replace(/\s+/g, ' ')
-      .trim();
   }
 
   function escapeHtml(value) {
@@ -80,160 +56,15 @@
     return code ? brand + ' · ' + code : brand;
   }
 
-  function maskName(value) {
-    var chars = Array.from(text(value));
-    if (!chars.length) return '—';
-    if (chars.length === 1) return chars[0];
-    if (chars.length === 2) return chars[0] + '*';
-    return chars[0] + '*'.repeat(Math.max(1, chars.length - 2)) + chars[chars.length - 1];
-  }
-
-  function inferSourceType(audioId, source) {
-    if (source === '工牌') return '实体卡';
-    var digits = text(audioId).replace(/\D/g, '');
-    var digitSum = Array.from(digits).reduce(function (sum, digit) {
-      return sum + Number(digit);
-    }, 0);
-    return digitSum % 2 === 0 ? '虚拟号' : '工作号';
-  }
-
-  function maskPhone(value) {
-    var digits = normalizeDigits(value);
-    if (!digits) return '—';
-    return digits.slice(0, 3) + '****' + digits.slice(-4);
-  }
-
-  function customerPhone(customerKey) {
-    var key = text(customerKey);
-    if (!key) return '—';
-    if (!customerPhoneCache.has(key)) {
-      customerPhoneCache.set(key, '139****' + key.slice(-4).padStart(4, '0'));
-    }
-    return customerPhoneCache.get(key);
-  }
-
   function formatDateTime(value) {
     return text(value).slice(0, 16);
   }
 
-  function parseDate(value) {
-    var parsed = Date.parse(text(value).replace(/-/g, '/'));
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
-  function compareAudioId(left, right) {
-    var a = text(left);
-    var b = text(right);
-    if (a.length !== b.length) return b.length - a.length;
-    return b.localeCompare(a);
-  }
-
-  function formatDuration(milliseconds) {
-    var seconds = Math.max(0, Math.round(Number(milliseconds || 0) / 1000));
-    var hours = Math.floor(seconds / 3600);
-    var minutes = Math.floor((seconds % 3600) / 60);
-    var rest = seconds % 60;
-    var pad = function (value) { return String(value).padStart(2, '0'); };
-    if (hours > 0) return hours + ':' + pad(minutes) + ':' + pad(rest);
-    return minutes + ':' + pad(rest);
-  }
-
-  function getDealer(key) {
-    return dealerMap.get(text(key)) || {
-      brand: '',
-      dealerCode: '',
-      dealerName: '—',
-      area: '—',
-      zone: '—',
-      province: '—',
-      city: '—',
-      patroler: '',
-      patrolerId: '',
-      governor: '',
-      governorId: ''
-    };
-  }
-
-  function hydrateRecords() {
-    var result = data.rows.map(function (row) {
-      var dealerKey = Array.isArray(data.dealerKeys) ? data.dealerKeys[row[5]] : '';
-      var dealer = getDealer(dealerKey && dealerKey[0] + '::' + dealerKey[1]);
-      var advisorTuple = Array.isArray(data.advisors) ? data.advisors[row[6]] || [] : [];
-      var customerTuple = Array.isArray(data.customers) ? data.customers[row[7]] || [] : [];
-      var leadSeries = Array.isArray(data.series) ? decodeSeriesLabel(data.series[row[13]] || '未知') : '未知';
-      var aiSeries = Array.isArray(data.series) && row[17] != null ? decodeSeriesLabel(data.series[row[17]] || '') : '';
-      var scenario = Array.isArray(data.scenarios) ? (data.scenarios[row[14]] || '') : '';
-      var source = Array.isArray(data.sources) ? (data.sources[row[15]] || '未知') : '未知';
-      var clueSources = Array.isArray(data.clueSources) ? data.clueSources : [];
-      function clueSourceAt(index) {
-        var sourceIndex = row[index];
-        return sourceIndex == null ? '' : (clueSources[sourceIndex] || '');
-      }
-      var leadSource = clueSourceAt(18);
-      var secondSource = clueSourceAt(19);
-      var thirdSource = clueSourceAt(20);
-      var fourthSource = clueSourceAt(21);
-      var leadBrand = Array.isArray(data.leadBrands) && row[22] != null ? (data.leadBrands[row[22]] || '') : '';
-      var advisorId = text(advisorTuple[3]);
-      var advisorName = text(advisorTuple[2]);
-      var advisorPhone = maskPhone(advisorTuple[4]);
-      var customerKey = text(customerTuple[0]);
-      var customerName = text(customerTuple[1]);
-      var status = Number(row[3]) === 1 ? '已完成' : '失败';
-      if (status === '失败') {
-        leadSeries = '—';
-        aiSeries = '—';
-      }
-      var dealerKeyValue = dealerKey ? dealerKey[0] + '::' + dealerKey[1] : '';
-      return {
-        audioId: text(row[0]),
-        startTime: text(row[1]),
-        uploadTime: text(row[2]),
-        status: status,
-        durationMs: Number(row[4]) || 0,
-        duration: formatDuration(row[4]),
-        dealerKey: dealerKeyValue,
-        dealer: dealer,
-        brand: text(dealer.brand || (dealerKey && dealerKey[0])),
-        province: text(dealer.province || '—'),
-        city: text(dealer.city || '—'),
-        dealerCode: text(dealer.dealerCode || (dealerKey && dealerKey[1])),
-        store: text(dealer.dealerName || '—'),
-        region: text(dealer.area || '—'),
-        zone: text(dealer.zone || '—'),
-        patrolerCode: getPersonnelCode(dealer.patrolerId) || '-',
-        patroler: text(dealer.patroler || '—'),
-        governor: text(dealer.governor || '—'),
-        advisorKey: dealerKeyValue + '::' + advisorId,
-        advisorId: advisorId || '—',
-        advisorName: advisorName || '—',
-        advisorPhone: advisorPhone,
-        leadId: text(row[8]) || '—',
-        leadBrand: leadBrand || '—',
-        customerName: customerName || '—',
-        customerNameMasked: maskName(customerName),
-        customerPhone: text(customerTuple[2]) || customerPhone(customerKey),
-        qualifiedRate: status === '失败' ? '—' : (text(row[11]) || '—'),
-        intentLevel: status === '失败' ? '—' : (text(row[12]) || '无法判断'),
-        carSeries: aiSeries || '—',
-        leadCarSeries: leadSeries || '未知',
-        scenario: scenario,
-        source: source,
-        leadSource: leadSource || '—',
-        secondSource: secondSource || '—',
-        thirdSource: thirdSource || '—',
-        fourthSource: fourthSource || '—',
-        sourceType: inferSourceType(row[0], source),
-        endTime: text(row[16])
-      };
-    });
-    return result.concat(global.AIQCLinkedDemo?.recordings || []).sort(function (left, right) {
-      var uploadDiff = parseDate(right.uploadTime) - parseDate(left.uploadTime);
-      return uploadDiff || compareAudioId(left.audioId, right.audioId);
-    });
-  }
-
-  var records = global.AIQCData ? global.AIQCData.recordings : hydrateRecords();
+  var records = global.AIQCData ? global.AIQCData.recordings : global.AIQCRecordingData.hydrateRecords(
+    data, new Map(dealers.map(dealer => [dealer.brand + '::' + dealer.dealerCode, dealer])), global.AIQCLinkedDemo?.recordings
+  );
+  var sceneCatalog = global.AIQCData?.sceneCatalog || global.AIQCRecordingData.createSceneCatalog(records);
+  var sourceOptions = Array.from(new Set(sceneCatalog.options().map(function (item) { return item.source; })));
   var dateUtils = global.__dateFilterComponentUtils;
   var dateBounds = dateUtils.getDateCalendarBounds(records.map(function (record) {
     return text(record.startTime).slice(0, 10);
@@ -269,7 +100,7 @@
     pageSize: 10
   };
   filterKeys.forEach(function (key) { state.selections[key] = []; });
-  state.selections.status = global.AIQCData ? [] : ['已完成'];
+  // 初次加载和重置都保留所有分析结果，含尚未产生结果的录音。
   var entryParams = new URLSearchParams(global.location.search);
   var listReturnParam = 'recordingListReturn';
   var listReturnStoragePrefix = 'voice-qc-recording-list-return-v1:';
@@ -731,8 +562,16 @@
     });
   }
 
+  function setSelection(key, values) {
+    if (key === 'brand') {
+      state.selections.scenario = sceneCatalog.reconcile(selected('scenario'),
+        sceneCatalog.options(selected('brand')), sceneCatalog.options(values));
+    }
+    state.selections[key] = values;
+  }
+
   function scenarioOptions() {
-    return scenarioDefinitions.map(function (item) {
+    return sceneCatalog.options(selected('brand')).map(function (item) {
       return { value: item.value, label: item.label, meta: item.source };
     });
   }
@@ -795,15 +634,8 @@
     var values = selected(key);
     if (!values.length) return '请选择' + getFilterLabel(key);
     if (key === 'scenario') {
-      var allScenarioValues = scenarioDefinitions.map(function (item) { return item.value; });
-      if (allScenarioValues.every(function (value) { return values.includes(value); })) return '全部';
-      var selectedSources = sourceOptions.filter(function (source) {
-        var sourceValues = scenarioDefinitions.filter(function (item) { return item.source === source; }).map(function (item) { return item.value; });
-        return sourceValues.length && sourceValues.every(function (value) { return values.includes(value); });
-      });
-      if (selectedSources.length === 1 && values.length === scenarioDefinitions.filter(function (item) { return item.source === selectedSources[0]; }).length) {
-        return selectedSources[0];
-      }
+      var group = sceneCatalog.groupLabel(values, sceneCatalog.options(selected('brand')));
+      if (group) return group;
     }
     var options = currentValueOptions(key);
     var labels = values.map(function (value) {
@@ -842,7 +674,7 @@
       ? sourceOptions.map(function (source) {
           var group = options.filter(function (option) { return option.meta === source; });
           if (!group.length) return '';
-          var sourceValues = scenarioDefinitions.filter(function (item) { return item.source === source; }).map(function (item) { return item.value; });
+          var sourceValues = sceneCatalog.options(selected('brand'), source).map(function (item) { return item.value; });
           var selectedCount = sourceValues.filter(function (value) { return values.includes(value); }).length;
           var groupActive = selectedCount === sourceValues.length;
           var groupPartial = selectedCount > 0 && !groupActive;
@@ -1350,7 +1182,10 @@
         if (column.key === 'intentLevel') {
           return '<td><span class="pill-inline ai-intent-pill ' + intentClass(value) + '">' + escapeHtml(value) + '</span></td>';
         }
-        if (record.linkedDemo && column.key === 'leadId') return '<td><a class="table-link" href="' + escapeHtml(global.AIQCLinkedDemo.listUrl('lead', record.leadId)) + '">' + escapeHtml(value) + '</a></td>';
+        if (record.linkedDemo && column.key === 'leadId') {
+          var leadAttr = record.cloudDemo ? ' data-sr-cloud-lead' : '';
+          return '<td><a class="table-link"' + leadAttr + ' href="' + escapeHtml(global.AIQCLinkedDemo.listUrl('lead', record.leadId)) + '">' + escapeHtml(value) + '</a></td>';
+        }
         if (column.key === 'audioId' || column.key === 'leadId') {
           return '<td><span class="cell-main">' + escapeHtml(value) + '</span></td>';
         }
@@ -1570,7 +1405,7 @@
     } else {
       values.push(value);
     }
-    state.selections[key] = values;
+    setSelection(key, values);
     clearDownstreamSelections(key);
     state.page = 1;
   }
@@ -1583,15 +1418,13 @@
       if (allSelected) values.delete(option.value);
       else values.add(option.value);
     });
-    state.selections[key] = Array.from(values);
+    setSelection(key, Array.from(values));
     clearDownstreamSelections(key);
     state.page = 1;
   }
 
   function toggleScenarioGroup(source) {
-    var groupValues = scenarioDefinitions.filter(function (item) {
-      return item.source === source;
-    }).map(function (item) { return item.value; });
+    var groupValues = sceneCatalog.options(selected('brand'), source).map(function (item) { return item.value; });
     if (!groupValues.length) return;
     var values = new Set(selected('scenario'));
     var allSelected = groupValues.every(function (value) { return values.has(value); });
@@ -1625,7 +1458,7 @@
   }
 
   function clearFilterForColumn(key) {
-    if (filterKeys.includes(key)) state.selections[key] = [];
+    if (filterKeys.includes(key)) setSelection(key, []);
     var queryKeyByColumn = {
       audioId: 'audioId',
       leadId: 'leadId',
@@ -1756,6 +1589,9 @@
     filterKeys.forEach(function (key) {
       if (Array.isArray(saved.selections[key])) state.selections[key] = saved.selections[key];
     });
+    // 返回时只移除不再可用的场景，保留进入详情前的多选顺序。
+    var availableScenes = new Set(sceneCatalog.options(selected('brand')).map(item => item.value));
+    state.selections.scenario = selected('scenario').filter(value => availableScenes.has(value));
     Object.keys(state.queries).forEach(function (key) {
       if (typeof saved.queries[key] === 'string') state.queries[key] = saved.queries[key];
     });
@@ -1800,11 +1636,8 @@
     });
   }
 
-  function openDetail(audioId) {
-    var record = records.find(function (item) { return item.audioId === audioId; });
-    if (!record) return;
+  function attachListReturn(url, audioId) {
     var source = new URL(global.location.href);
-    var url = new URL(source.pathname, source);
     var token = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
     source.searchParams.set('route', 'session');
     source.searchParams.set(listReturnParam, token);
@@ -1816,6 +1649,13 @@
       }
       url.searchParams.set(listReturnParam, token);
     }
+  }
+
+  function openDetail(audioId) {
+    var record = records.find(function (item) { return item.audioId === audioId; });
+    if (!record) return;
+    var url = new URL(global.location.pathname, global.location.href);
+    attachListReturn(url, audioId);
     url.searchParams.set('route', 'session-detail');
     url.searchParams.set('sessionId', record.audioId);
     url.searchParams.set('sessionStore', record.store);
@@ -1828,6 +1668,16 @@
 
   function bindTableEvents() {
     bindIntentRuleHelp();
+    document.querySelectorAll('[data-sr-cloud-lead]').forEach(function (link) {
+      if (link.dataset.srBound === 'true') return;
+      link.dataset.srBound = 'true';
+      link.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        var url = new URL(link.getAttribute('href'), global.location.href);
+        attachListReturn(url, link.closest('[data-session-real-row]').dataset.sessionRealRow);
+        link.href = url.href;
+      });
+    });
     document.querySelectorAll('[data-sr-detail]').forEach(function (node) {
       if (node.dataset.srBound === 'true') return;
       node.dataset.srBound = 'true';
@@ -2132,9 +1982,8 @@
       node.addEventListener('click', function () {
         focusRecordingId = null;
         entryScopeError = '';
-        clearEntryParams(['focusRecordingId', 'recordingScope', 'storeId', 'advisorId', 'startDate', 'endDate', 'scene', 'model']);
+        clearEntryParams([listReturnParam, 'focusRecordingId', 'recordingScope', 'storeId', 'advisorId', 'startDate', 'endDate', 'scene', 'model']);
         filterKeys.forEach(function (key) { state.selections[key] = []; });
-        state.selections.status = isColumnVisible('status') ? ['已完成'] : [];
         Object.keys(state.queries).forEach(function (key) { state.queries[key] = ''; });
         state.startDate = '';
         state.endDate = '';

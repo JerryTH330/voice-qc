@@ -36,6 +36,13 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* 五个云外呼分项并排时，让四字场景和四位数留在各自的一行。 */
+@container dashboard-layout (min-width: 1101px) {
+  :is(#factoryDashboardPage, .store-dashboard-page) .store-recording-summary:not(.is-single-source):has(.store-recording-summary-scene:nth-child(5)) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
 :is(#factoryDashboardPage, .store-dashboard-page) .store-recording-summary-total {
   flex-wrap: wrap;
   padding-right: 123px;

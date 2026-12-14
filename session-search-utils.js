@@ -70,7 +70,7 @@
   }
 
   function getSessionSourceFromStage(stage) {
-    if (['首触跟进', '邀约到店', '排程确认', '邀约', '试驾PDC'].includes(stage)) {
+    if (['首触跟进', '邀约到店', '排程确认', '线索跟进', '未分类', '邀约', '试驾PDC'].includes(stage)) {
       return '云外呼';
     }
 

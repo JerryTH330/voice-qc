@@ -235,6 +235,9 @@
   const byRecording = new Map(recordings.map(record => [record.audioId, record]));
   const byBadge = new Map(badges.map(record => [record.sn, record]));
   function listUrl(kind, id) {
+    if (kind === 'lead' && String(id).startsWith('LEAD-DEMO-CLOUD-')) {
+      return `../leads/index.html?${new URLSearchParams({route: 'leads-detail', leadSource: 'leads', leadId: id})}`;
+    }
     if (kind === 'lead') return `../leads/index.html?${new URLSearchParams({ route: 'leads', focusLeadId: id })}`;
     if (kind === 'recording') return `../session/index.html?${new URLSearchParams({ route: 'session', focusRecordingId: id })}`;
     const record = byVisit.get(id);
@@ -246,6 +249,17 @@
   }
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   function buildLeadPayload(lead) {
+    if (lead.cloudDemo) {
+      const audio = global.AIQCData.getRecording(lead.recordingIds[0]);
+      return { linkedDemo: true, cloudDemo: true, leadId: lead.id, store: lead.store, advisorName: lead.advisorName,
+        customer: lead.customerName, leadStatus: lead.leadStatus, lastTouchTime: lead.lastContact,
+        subtitle: `${lead.customerPhone} · ${lead.carSeries}`, heroTags: [lead.customerPhone, lead.carSeries],
+        intentLevel: lead.intentLevel, models: [lead.carSeries], intentText: lead.summary, evidenceText: lead.summary,
+        evolutionSteps: [{label: audio.scenario, meta: audio.startTime.slice(5, 16).replace('-', '/'), level: lead.intentLevel,
+          entryKey: 'cloud-call', time: audio.startTime, recordingId: audio.audioId, scene: audio.scenario, summary: audio.summary, status: audio.status}],
+        actionText: lead.action, reminderBadge: '建议跟进', reminderTime: lead.followUpTime,
+        conversationTags: lead.tags, publicProfile: {groups: []} };
+    }
     const visit = byVisit.get(lead.businessId);
     const audio = byRecording.get(lead.recordingIds[0]);
     return { linkedDemo: true, leadId: lead.id, businessId: lead.businessId, badgeSn: lead.badgeSn,
@@ -263,13 +277,32 @@
       publicProfile: { groups: [[{ label: `${lead.province} ${lead.city}`, tone: 'green', icon: '../assets/lead-tag-public-location-v2.svg' },
         { label: lead.carSeries, tone: 'blue', icon: '../assets/lead-tag-public-car-status.svg' }]] } };
   }
+  function cloudRecordingBackUrl(audioId) {
+    const fallback = listUrl('recording', audioId);
+    const token = new URLSearchParams(global.location.search).get('recordingListReturn');
+    if (!token) return fallback;
+    // 从录音列表进入才恢复该次筛选。直接打开、跨项目或无有效快照时定位到单条录音。
+    try {
+      const saved = JSON.parse(global.sessionStorage.getItem('voice-qc-recording-list-return-v1:' + token));
+      const target = new URL('../session/index.html', global.location.href);
+      if (saved?.pathname !== target.pathname || saved.audioId !== audioId) return fallback;
+      target.search = saved.search;
+      target.hash = saved.hash;
+      if (target.searchParams.get('route') !== 'session' || target.searchParams.get('recordingListReturn') !== token) return fallback;
+      return target.href;
+    } catch {
+      return fallback;
+    }
+  }
   function renderLeadJourney(payload, host, returnView) {
     const timeline = host.querySelector('.lead-journey-scroll');
     if (!timeline) return;
     const visit = byVisit.get(payload.businessId);
     if (returnView !== 'leads' && returnView !== 'customers') {
       const back = host.querySelector('.lead-detail-back-button');
-      if (back) back.outerHTML = `<a class="btn lead-detail-back-button" href="${escape(listUrl('lead', payload.leadId))}">返回线索列表</a>`;
+      if (back) back.outerHTML = payload.cloudDemo
+        ? `<a class="btn lead-detail-back-button" href="${escape(cloudRecordingBackUrl(payload.evolutionSteps[0].recordingId))}">返回录音列表</a>`
+        : `<a class="btn lead-detail-back-button" href="${escape(listUrl('lead', payload.leadId))}">返回线索列表</a>`;
     }
     timeline.innerHTML = `<div class="journey-axis-track" aria-hidden="true">
       </div>${payload.evolutionSteps.map(entry => `<div class="journey-item" data-lead-journey-entry="${escape(entry.entryKey)}">
@@ -279,7 +312,7 @@
       <div class="journey-level">${escape(entry.scene)} · ${escape(entry.level)}</div>
       </div>${entry.recordingId ? `<div class="journey-call-id">
       <span class="journey-call-id-label">录音ID</span>
-      <a class="lead-journey-session-link" data-lead-session-link="true" data-session-id="${escape(entry.recordingId)}" data-session-date="${visit.date.replaceAll('-', '/')}" data-session-scene="${escape(entry.scene)}">
+      <a class="lead-journey-session-link" data-lead-session-link="true" data-session-id="${escape(entry.recordingId)}" data-session-date="${escape(entry.time.slice(0, 10).replaceAll('-', '/'))}" data-session-scene="${escape(entry.scene)}">
       <span class="journey-call-id-value">${escape(entry.recordingId)}</span>
       <span class="journey-call-id-arrow" aria-hidden="true">
       </span>
@@ -304,7 +337,8 @@
       <div class="journey-section-label">
       <img class="journey-section-icon" src="../assets/navigation/leads.svg" alt="" />关联记录</div>
       <div class="journey-section-content">
-      <a class="text-btn" href="${escape(listUrl('visit', visit.businessId))}">到访 ${escape(visit.businessId)}</a>${visit.badgeSn ? ` · <a class="text-btn" href="${escape(badgeUrl(visit.badgeSn, visit.date))}">工牌 ${escape(visit.badgeSn)}</a>` : ''}<p>匹配状态：${escape(entry.status)}</p>
+      ${payload.cloudDemo ? `云外呼 · ${escape(entry.scene)}<p>分析结果：${escape(entry.status)}</p>` : `
+      <a class="text-btn" href="${escape(listUrl('visit', visit.businessId))}">到访 ${escape(visit.businessId)}</a>${visit.badgeSn ? ` · <a class="text-btn" href="${escape(badgeUrl(visit.badgeSn, visit.date))}">工牌 ${escape(visit.badgeSn)}</a>` : ''}<p>匹配状态：${escape(entry.status)}</p>`}
       </div>
       </div>
       </div>
@@ -327,12 +361,12 @@
     setHtml('.session-ai-intention-tags', `<span class="tag-pill level-medium">意向等级：${completed ? escape(record.intentLevel) : '—'}</span><span class="tag-pill">意向车型：${completed ? escape(record.carSeries) : '—'}</span>`);
     setHtml('.session-ai-intention-list', `<div class="session-ai-intention-row"><p>${escape(resultText)}</p></div><div class="session-ai-intention-row"><p>客户：${escape(record.customerName)} · ${escape(record.customerPhone)}；顾问：${escape(record.advisorName)} · ${escape(record.advisorId)}</p></div>`);
     setHtml('.session-ai-suggestion-card', `<div class="session-ai-suggestion-head"><div class="session-ai-suggestion-title"><strong>建议跟进</strong></div><div class="session-ai-suggestion-time"><span>建议二次跟进时间</span><strong>${escape(record.followUpTime)}</strong></div></div><p>${escape(record.action)}</p>`);
-    const portrait = completed ? [['需求特征', record.summary], ['关注车型', record.carSeries], ['到访场景', record.scenario], ['地区', `${record.province} ${record.city}`]] : [['处理状态', visit.status], ['待处理原因', visit.detailText]];
+    const portrait = completed ? [['需求特征', record.summary], ['关注车型', record.carSeries], [record.cloudDemo ? '业务场景' : '到访场景', record.scenario], ['地区', `${record.province} ${record.city}`]] : [['处理状态', visit.status], ['待处理原因', visit.detailText]];
     setHtml('.session-ai-portrait-grid', portrait.map(([label, value]) => `<div class="session-ai-portrait-item"><div class="session-ai-portrait-head"><span class="session-ai-portrait-title">${escape(label)}</span></div><div class="session-ai-portrait-lines"><div class="session-ai-portrait-line"><span>${escape(value)}</span></div></div></div>`).join(''));
     setHtml('#sessionAiTranscriptPanel .transcript-list', record.transcript.length ? record.transcript.map((segment, index) => `<div class="bubble ${index % 2 ? 'customer' : 'sales'} transcript-bubble" data-session-transcript-id="seg-${index + 1}" data-session-transcript-time="${segment.time}" tabindex="0" role="button"><div class="bubble-head"><span>${escape(segment.speaker)} · ${pad(Math.floor(segment.time / 60))}:${pad(segment.time % 60)}</span></div><div class="bubble-copy"${index === 0 ? ' id="sessionDetailGreeting"' : ''}>${escape(segment.text)}</div></div>`).join('') : `<p class="muted-text">${escape(resultText)}</p>`);
     if (!host.querySelector('[data-session-detail-back]')) {
       const actions = host.querySelector('.session-detail-actions-main');
-      if (actions) actions.innerHTML = `<a class="btn" href="${escape(listUrl('recording', record.audioId))}">返回录音列表</a><a class="btn" href="${escape(listUrl('lead', record.leadId))}">关联线索</a><a class="btn" href="${escape(listUrl('visit', visit.businessId))}">关联到访</a>${visit.badgeSn ? `<a class="btn" href="${escape(badgeUrl(visit.badgeSn, visit.date))}">工牌记录</a>` : ''}`;
+      if (actions) actions.innerHTML = `<a class="btn" href="${escape(listUrl('recording', record.audioId))}">返回录音列表</a><a class="btn" href="${escape(listUrl('lead', record.leadId))}">关联线索</a>${visit ? `<a class="btn" href="${escape(listUrl('visit', visit.businessId))}">关联到访</a>` : ''}${visit?.badgeSn ? `<a class="btn" href="${escape(badgeUrl(visit.badgeSn, visit.date))}">工牌记录</a>` : ''}`;
     }
   }
   function buildOrganizationView(base) {

@@ -33,9 +33,14 @@ for(const role of ['dcc','advisor'])test(`sales ${role} retains its own KPI, sum
  assert.equal(hero.querySelectorAll('.hm-help').length,expected.length);
  assert.equal(hero.querySelectorAll('.hm-item-summary').length,role==='advisor'?2:0);
   if (role === 'dcc') {
+    assert.deepEqual(labels(hero, '.hm-value'), ['12条', '76.2%', '3.2min', '—']);
+    assert.deepEqual(labels(hero, '.hm-value small'), ['条', '%', 'min']);
+    h.click('[data-ssb-trigger="scene"]');
+    h.click('[data-ssb-option="首触跟进"]');
     assert.deepEqual(labels(hero, '.hm-value'), ['0条', '—', '—', '—']);
     assert.deepEqual(labels(hero, '.hm-value small'), ['条']);
     assert.equal(hero.querySelectorAll('.hm-trend').length, 0);
+    h.click('[data-unified-reset]');
   }
  assert.equal(root.querySelectorAll('#execution-focus-metrics .execution-metric').length,4);
  assert(root.querySelector('.sales-statistics-date-control .sales-role-date-root .sales-role-date-trigger'));

@@ -7,9 +7,11 @@ window.__AI_QC_DEFAULT_ROUTE = 'dashboard';
     "../device-management/organization-data.js?v=20261028-full-sync-v1",
     "../session/real-recording-data.js?v=20261028-full-sync-v1",
     "../leads/real-lead-data.js?v=20261028-full-sync-v1",
-    "../shared/linked-demo-data.js?v=20261130-session-list-return-v1",
+    "../shared/linked-demo-data.js?v=20261214-scene-return-v1",
     "../shared/badge-history-data.js?v=20261028-full-sync-v1",
-    "../shared/unified-data.js?v=20261124-all-time-data-v1",
+    "../shared/recording-data-model.js?v=20261214-scene-return-v1",
+    "../shared/cloud-recording-demo.js?v=20261214-scene-return-v1",
+    "../shared/unified-data.js?v=20261214-scene-return-v1",
     "../dashboard-filter-utils.js?v=20261028-full-sync-v1",
     "../date-filter-component-utils.js?v=20261124-all-time-data-v1",
     "../store-date-control-utils.js?v=20261028-full-sync-v1",
@@ -18,10 +20,10 @@ window.__AI_QC_DEFAULT_ROUTE = 'dashboard';
     "../factory-dashboard/organization-filter.js?v=20261109-dashboard-path-labels-v1",
     "./demo-data.js?v=20261028-full-sync-v1",
     "./organization-filter.js?v=20261109-dashboard-path-labels-v1",
-    "./business-filters.js?v=20261102-scene-filter-style-v6",
+    "./business-filters.js?v=20261214-scene-return-v1",
     "../shared/chart-palette.js?v=20261124-chart-palette-v1",
-    "../shared/unified-dashboard.js?v=20261130-session-list-return-v1",
-    "../app-runtime.js?v=20261130-customer-recording-return-v2"
+    "../shared/unified-dashboard.js?v=20261214-scene-return-v1",
+    "../app-runtime.js?v=20261214-scene-return-v1"
 ];
   const loadNext = (index) => {
     if (index >= scripts.length) return;

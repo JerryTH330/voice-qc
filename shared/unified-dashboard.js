@@ -3,7 +3,6 @@
   'use strict';
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number = (value, suffix = '') => value === null || value === undefined ? '—' : `${Number(value).toLocaleString('zh-CN',{maximumFractionDigits:1})}${suffix}`;
-  const sceneKeys = { first_follow:'首触跟进', invite_store:'邀约到店', schedule_confirm:'排程确认', store_reception:'销售接待', test_drive:'试乘试驾' };
   const dateValue = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
   const allDates = { startDate: '', endDate: '' };
   const dateRangeText = ({ startDate, endDate }) => startDate || endDate
@@ -34,7 +33,7 @@
     '风险录音':'当前未提供逐录音风险结果，显示—。',
     '云外呼录音数':'当前筛选范围中的云外呼录音条数。',
     '门店工牌录音数':'当前筛选范围中的工牌录音条数。',
-    '邀约录音数':'当前顾问、日期与业务场景内的云外呼录音条数。',
+    '邀约录音数':'当前筛选范围内的全部云外呼录音条数，包含线索跟进和未分类。',
     '接待录音数':'当前顾问、日期内销售接待场景的录音条数。',
     '试驾录音数':'当前顾问、日期内试乘试驾场景的录音条数。',
     '接待数':'当前筛选范围中的销售接待到访记录数。',
@@ -77,7 +76,6 @@
     const data = global.AIQCData, document = root.ownerDocument, presentation = global.AIQCDashboardPresentation;
     const dateUtils = global.__dateFilterComponentUtils || globalThis.__dateFilterComponentUtils;
     const sales = kind === 'sales', source = sales ? role === 'dcc' ? '云外呼' : '工牌' : 'all';
-    const allowedScenes = source === '云外呼' ? data.sceneNames.slice(0,3) : source === '工牌' ? data.sceneNames.slice(3) : data.sceneNames;
     const subject=resolveSubject(kind,data,context);
     const people = kind==='factory'?data.advisors:data.advisors.filter(person=>sales?person.advisorKey===subject.advisor?.advisorKey:person.storeId===subject.storeId);
     const directory=subject?data.directory.filter(dealer=>dealer===subject.store):data.directory;
@@ -87,7 +85,10 @@
     if(subject && saved[stateKey]?.subjectKey && saved[stateKey].subjectKey!==subject.key)delete saved[stateKey];
     const state = saved[stateKey] ||= { ...allDates,scenes:[],models:[],intent:'all',sort:'recordingCount',descending:true,page:1,pageSize:10,timeMode:'followup',completed:[] };
     if(subject)state.subjectKey=subject.key;
-    if(sales){state.scenes=[];state.models=[];}
+    if (sales) {
+      if (source === '工牌') state.scenes = [];
+      state.models = [];
+    }
     else if(subject?.store){const values=new Set(data.modelOptions([subject.store.brand]).map(option=>option.value));state.models=state.models.filter(value=>values.has(value));}
     const completionKey=sales?(role==='dcc'?'dcc-completed-leads':'advisor-completed-leads'):'store-handled-leads';
     try {const stored=global.localStorage?.getItem(completionKey);if(stored){const parsed=JSON.parse(stored);state.completed=Array.isArray(parsed)?parsed.filter(id=>typeof id==='string'):[];}} catch {}
@@ -102,6 +103,9 @@
       model.set('advisor',sales?people.map(person=>person.advisorKey):(state.organization?.advisor || []).filter(id=>validAdvisors.has(id)));model.apply();
       state.organization=JSON.parse(JSON.stringify(model.applied));
     }
+    const selectedBrands = () => subject ? [subject.store?.brand] : model.applied.brand.map(id=>id.replace(/^brand:/,''));
+    let sceneOptions = data.sceneCatalog.options(selectedBrands(), source);
+    state.scenes = data.sceneCatalog.reconcile(state.scenes || [], [], sceneOptions);
     let filterRoot,businessRoot,dateHost;
     if(kind==='factory') {
       filterRoot=node('factoryOrgControlSlot');
@@ -109,7 +113,9 @@
       businessRoot.innerHTML='<div data-store-business-control="scene"></div><div data-store-business-control="model"></div><div class="fo-control badge-field-filter fo-date-control" id="unifiedStatisticsDate"></div>';
     } else if(sales) {
       filterRoot=root.querySelector('[data-sales-organization-filters]');businessRoot=root.querySelector('.sales-role-nav-filters');
-      node('salesReviewSceneControl').remove();
+      const sceneHost = node('salesReviewSceneControl');
+      if (source === '云外呼') sceneHost.innerHTML = '<div data-sales-business-control="scene"></div>';
+      else sceneHost.remove();
       dateHost=node('salesRecommendDateControl');
     } else {filterRoot=node('storeDashboardOrganizationFilters');businessRoot=node('storeDashboardBusinessFilters');}
     function closeDate() { if(!dateOpen)return; dateOpen=false;renderDate(); }
@@ -117,7 +123,10 @@
     function reset() {Object.assign(state,{...allDates,scenes:[],models:[],intent:'all',page:1,rankPage:1});if(sales){model.reset();model.set('advisor',people.map(person=>person.advisorKey));model.apply();}business?.render();closeDate();}
     function change() {
       state.organization=JSON.parse(JSON.stringify(model.applied));
-      const brands=subject?.store?[subject.store.brand]:model.applied.brand.map(id=>id.replace(/^brand:/,''));
+      const brands = selectedBrands();
+      const nextOptions = data.sceneCatalog.options(brands, source);
+      state.scenes = data.sceneCatalog.reconcile(state.scenes, sceneOptions, nextOptions);
+      sceneOptions = nextOptions;
       const candidates=new Set(data.modelOptions(brands).map(o=>o.value));state.models=state.models.filter(v=>candidates.has(v));
       state.page=1;state.rankPage=1;state.rankExpanded=[];business?.render();if(ready)render();
     }
@@ -128,11 +137,36 @@
       root:filterRoot,model,businessFilters:businessRoot,fixedSubject:kind==='store',onBeforeChange:closeMenus,onReset:reset,onChange:change
     });
     dateHost ||= kind==='factory' ? node('unifiedStatisticsDate') : node('store-date-control');
-    if(!sales)business=global.StoreDashboardBusinessFilters.mount({root:businessRoot,
-      sceneOptions:allowedScenes.map(label=>({value:label,label})),
-      modelOptions:()=>data.modelOptions(subject?.store?[subject.store.brand]:model.applied.brand.map(id=>id.replace(/^brand:/,''))),
-      getSelection:key=>state[key==='scene'?'scenes':'models'],onBeforeOpen:()=>{ui?.closeMenu();closeDate();},
-      onChange:(key,values)=>{state[key==='scene'?'scenes':'models']=values;state.page=1;state.rankExpanded=[];render();}
+    const businessConfig = {
+      sceneGroupLabel: data.sceneCatalog.groupLabel,
+      renderSceneGroups(items, selected, renderOption) {
+        return [...new Set(sceneOptions.map(item => item.source))].map(source => {
+          const visible = items.filter(item => item.source === source);
+          if (!visible.length) return '';
+          const group = sceneOptions.filter(item => item.source === source);
+          const count = group.filter(item => selected.has(item.value)).length;
+          const all = count === group.length;
+          return `<div class="sr-scenario-source-group">
+            <button type="button" class="sr-scenario-group-select${all ? ' is-selected' : count ? ' is-partial' : ''}" data-scene-group="${escape(source)}" aria-pressed="${all ? 'true' : count ? 'mixed' : 'false'}">
+              <span class="badge-advisor-option-check" aria-hidden="true">${all ? '✓' : ''}</span><strong>${escape(source)}</strong><small>全选 · ${group.length} 项</small>
+            </button>${visible.map(item => renderOption(item, selected)).join('')}</div>`;
+        }).join('');
+      },
+      root: businessRoot,
+      getSelection: key => state[key === 'scene' ? 'scenes' : 'models'],
+      onBeforeOpen: () => { ui?.closeMenu(); closeDate(); },
+      onChange: (key, values) => {
+        state[key === 'scene' ? 'scenes' : 'models'] = values;
+        state.page = state.rankPage = 1;
+        state.rankExpanded = [];
+        render();
+      }
+    };
+    if (!sales) business = global.StoreDashboardBusinessFilters.mount({
+      ...businessConfig, sceneOptions: () => sceneOptions, modelOptions: () => data.modelOptions(selectedBrands())
+    });
+    else if (source === '云外呼') business = global.SalesBusinessSceneFilter.mount({
+      ...businessConfig, sceneOptions
     });
     if(sales)sourceTabs=global.SalesSourceTabs.mount(root.querySelector('.role-page-switch'));
     function range(days) {
@@ -180,7 +214,7 @@
       });
       dateHost.innerHTML=sales?`<div class="so-filter-control badge-field-filter sales-statistics-date-control">${control}</div>`:control;
     }
-    function currentScope() {return {startDate:state.startDate,endDate:state.endDate,scenes:sales?[]:state.scenes,models:sales?[]:state.models,source,predicate:r=>(!subject || (sales?!!subject.advisor && r.advisorKey===subject.advisor.advisorKey:!!subject.store && r.storeId===subject.storeId)) && model.matches(r)};}
+    function currentScope() {return {startDate:state.startDate,endDate:state.endDate,scenes:state.scenes,models:state.models,source,predicate:r=>(!subject || (sales?!!subject.advisor && r.advisorKey===subject.advisor.advisorKey:!!subject.store && r.storeId===subject.storeId)) && model.matches(r)};}
     function renderChart(result) {
       const canvas=node(sales?'trendChart':kind==='factory'?'factory-trendChart':'storeTrendChart');if(!canvas)return;
       const scope=currentScope(),selected=people.find(person=>person.advisorKey===model.applied.advisor[0]);
@@ -356,12 +390,9 @@
     function render() {
       const result=data.query(currentScope()),m=result.metrics;
       root.dataset.unifiedRecordingCount=String(m.recordingCount);root.dataset.unifiedLeadCount=String(result.leads.length);
-      const selectedScenes=state.scenes.length?state.scenes:allowedScenes;
-      const cloudScenes=selectedScenes.filter(v=>data.sceneNames.slice(0,3).includes(v)),badgeScenes=selectedScenes.filter(v=>data.sceneNames.slice(3).includes(v));
-      const summaryCards=(cloudScenes.length?sourceMarkup('云外呼录音数','云外呼',cloudScenes,result.recordings):'')+(badgeScenes.length?sourceMarkup('门店工牌录音数','工牌',badgeScenes,result.recordings):'');
       if(sales){
         const metricList=role==='dcc'?[
-          ['邀约录音数',m.recordingCount,'条','metric-invite-recording'],['话术命中率',m.hitRate,'%','metric-hit-rate'],['平均时长',m.averageMinutes,'min','metric-duration'],['风险录音',null,'条','metric-risk-count']
+          ['邀约录音数',m.cloudCount,'条','metric-invite-recording'],['话术命中率',m.hitRate,'%','metric-hit-rate'],['平均时长',m.averageMinutes,'min','metric-duration'],['风险录音',null,'条','metric-risk-count']
         ]:[
           ['接待数',result.visits.filter(visit=>visit.scene==='销售接待').length,'条','metric-reception-count'],['试驾数',result.visits.filter(visit=>visit.scene==='试乘试驾').length,'条','metric-test-drive-count'],['接待录音数',m.reception,'条','metric-reception-recording'],['试驾录音数',m.testDrive,'条','metric-test-drive-recording'],['话术命中率',m.hitRate,'%','metric-hit-rate'],['平均时长',m.averageMinutes,'min','metric-duration'],['风险录音',null,'条','metric-risk-count']
         ];
@@ -379,6 +410,11 @@
           </div>${isBadge && index === 1 ? '<div class="hm-sep hm-sep-divider" aria-hidden="true"></div>' : ''}`;
         }).join(''));
       } else {
+        const shown = sceneOptions.filter(item => !state.scenes.length || state.scenes.includes(item.value));
+        const scenesFor = source => shown.filter(item => item.source === source).map(item => item.value);
+        const cloudScenes = scenesFor('云外呼'), badgeScenes = scenesFor('工牌');
+        const summaryCards = (cloudScenes.length ? sourceMarkup('云外呼录音数','云外呼',cloudScenes,result.recordings) : '')
+          + (badgeScenes.length ? sourceMarkup('门店工牌录音数','工牌',badgeScenes,result.recordings) : '');
         const metrics=kind==='factory'?[
           ['平均时长',m.averageMinutes,'min'],['话术执行率',m.hitRate,'%'],['质检合格数',m.qualifiedCount,'条'],['质检合格率',m.qualifiedRate,'%'],['风险录音数',null,'条'],['风险录音率',null,'%']
         ].map(args=>factoryMetricMarkup(...args)).join(''):metricMarkup('已完成录音',m.completedCount,'条')+metricMarkup('平均话术命中率',m.hitRate,'%')+metricMarkup('平均时长',m.averageMinutes,'min')+metricMarkup('质检合格数',m.qualifiedCount,'条')+metricMarkup('质检合格率',m.qualifiedRate,'%')+metricMarkup('风险录音',m.riskCount,'条');

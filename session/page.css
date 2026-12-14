@@ -294,34 +294,6 @@ body > .sr-intent-rule-tooltip[data-placement="top"]::before {
 .session-real-root .sr-date-control .session-date-trigger strong { flex: 0 1 auto; min-width: 0; }
 .session-real-root .sr-date-control .session-date-trigger em { flex: 0 0 auto; font-style: normal; }
 .session-real-root .sr-date-control .session-date-icon { position: static; transform: none; margin: 0 0 0 auto; }
-.sr-scenario-group-select {
-  width: 100%;
-  min-height: 42px;
-  padding: 7px 12px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.sr-scenario-group-select:hover { background: transparent; color: var(--blue); }
-.sr-scenario-group-select > strong { font-size: 14px; }
-.sr-scenario-group-select > small { margin-left: auto; color: #8a96a8; font-size: 12px; }
-.sr-scenario-group-select.is-selected .badge-advisor-option-check { border-color: var(--blue); background: var(--blue); }
-.sr-scenario-group-select.is-partial .badge-advisor-option-check { border-color: var(--blue); background: rgba(37, 99, 235, .12); }
-.sr-scenario-group-select.is-partial .badge-advisor-option-check::before { content: ""; width: 8px; height: 2px; border-radius: 2px; background: var(--blue); }
-.sr-scenario-source-group { display: flex; flex-direction: column; gap: 4px; }
-.sr-scenario-source-group + .sr-scenario-source-group {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(217, 226, 239, .82);
-}
-.sr-scenario-source-group .badge-advisor-option { padding-left: 39px; }
 .session-real-root .sr-date-control .session-date-trigger strong { overflow: hidden; text-overflow: ellipsis; font-size: 14px; white-space: nowrap; }
 .session-real-root .badge-field-filter-select .session-select-trigger strong.is-placeholder {
   color: #a0aaba;

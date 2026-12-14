@@ -2787,7 +2787,7 @@ function initStoreDashboardPage() {
     '质检合格率':    '合格录音占分析录音的比率（合格数 ÷ 分析录音数）',
     '风险录音数':    '含违规或风险话术的录音条数',
     '风险录音率':    '风险录音占分析录音的比率（风险数 ÷ 分析录音数）',
-    '邀约录音数':    '当期首触跟进、邀约到店及排程确认业务场景下进入质检分析的录音条数',
+    '邀约录音数':    '当前筛选范围内的全部云外呼录音条数，包含线索跟进和未分类。',
     '接待录音数':    '当期销售接待业务场景下进入质检分析的录音条数',
     '试驾录音数':    '当期试乘试驾业务场景下进入质检分析的录音条数',
     '云外呼录音数':  '当期云外呼来源下进入质检分析的录音总条数',
@@ -9834,7 +9834,7 @@ const HERO_BIZ_KPI_ITEM_MAP = {
           return sessionSearchUtils.getSessionSourceFromStage(stage)
         }
 
-        if (BUSINESS_SCENES.slice(0, 3).includes(stage)) {
+        if (BUSINESS_SCENES.slice(0, 3).includes(stage) || window.AIQCData?.sceneCatalog?.options([], '云外呼').some(item => item.value === stage)) {
           return '云外呼'
         }
 
@@ -15692,7 +15692,7 @@ const HERO_BIZ_KPI_ITEM_MAP = {
       }
 
       function normalizeLeadDetailSceneLabel(scene) {
-        if (BUSINESS_SCENES.includes(scene)) return scene
+        if (BUSINESS_SCENES.includes(scene) || window.AIQCData?.sceneNames?.includes(scene)) return scene
         const aliases = {
           '门店接待': '销售接待', '进店接待': '销售接待', '到店接待': '销售接待', '接待': '销售接待',
           '邀约进店': '邀约到店', '邀约': '邀约到店', '试驾邀约': '邀约到店', '电话邀约': '邀约到店',
@@ -17066,7 +17066,7 @@ const HERO_BIZ_KPI_ITEM_MAP = {
       const SALES_METRIC_DEFS = {
         '接待数': '当期完成门店接待的客户数量',
         '试驾数': '当期完成试乘试驾的客户数量',
-        '邀约录音数': '当期首触跟进、邀约到店及排程确认业务场景下进入质检分析的录音条数',
+        '邀约录音数': '当前筛选范围内的全部云外呼录音条数，包含线索跟进和未分类。',
         '接待录音数': '当期销售接待业务场景下进入质检分析的录音条数',
         '试驾录音数': '当期试乘试驾业务场景下进入质检分析的录音条数',
         '话术命中率': '样本录音中关键话术被命中的比例',

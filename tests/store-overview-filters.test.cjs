@@ -45,7 +45,7 @@ function setup({ storedSettings = null, storageThrows = false, unified = false }
     setVisitFiltersCollapsed(value, options) { collapse = { value, options }; },
     projectDemoTimestampToDate: value => value });
   context.window.innerHeight = 836;
-  for (const file of ['date-filter-component-utils.js','leads/organization-data.js','shared/organization-directory.js','device-management/organization-data.js', ...(unified ? ['session/real-recording-data.js','leads/real-lead-data.js'] : []), 'shared/linked-demo-data.js', ...(unified ? ['shared/unified-data.js'] : [])]) {
+  for (const file of ['date-filter-component-utils.js','leads/organization-data.js','shared/organization-directory.js','device-management/organization-data.js', ...(unified ? ['shared/recording-data-model.js', 'session/real-recording-data.js','leads/real-lead-data.js'] : []), 'shared/linked-demo-data.js', ...(unified ? ['shared/unified-data.js'] : [])]) {
     vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context);
   }
   vm.runInContext(['formatStoreDateValue','parseStoreDateValue','getStoreRelativeDateValue'].map(fn).join('\n'), context);
