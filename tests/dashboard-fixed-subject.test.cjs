@@ -64,8 +64,10 @@ test('sales keeps the same advisor when changing source, scene, date and reset',
   assert.equal(cloud.result.recordings.length,12);
   assert.equal(cloud.result.leads.length,12);
   assert(cloud.result.recordings.every(r=>r.advisorKey===advisor.advisorKey && r.source==='云外呼'));
-  h.click('[data-ssb-trigger="scene"]');
-  h.click('[data-ssb-option="首触跟进"]');
+  assert(!h.host.querySelector('#salesReviewSceneControl,[data-sales-business-control],[data-ssb-trigger]'));
+  cloud.state.startDate = '2099-01-01';
+  cloud.state.endDate = '2099-01-01';
+  cloud.render();
   assert.equal(cloud.result.leads.length,0);
   assert.equal(cloud.result.recordings.length,0);
   assert.equal(h.host.querySelector('#profile-name').textContent,advisor.advisorName);

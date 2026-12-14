@@ -5,7 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
-const appVersion = '20261214-scene-return-v1';
+const sceneVersion = '20261214-scene-return-v1';
+const appVersion = '20261214-sales-date-v1';
 const allTimeVersion = '20261124-all-time-data-v1';
 const chartVersion = '20261124-chart-palette-v1';
 const factSources = [
@@ -41,6 +42,7 @@ for (const area of ['session', 'leads', 'store-dashboard', 'sales-dashboard', 'f
       assert(value >= 0, `entry does not load ${file}`);
       return value;
     };
+    if (area === 'sales-dashboard') assert(!files.includes('sales-dashboard/business-scene-filter.js'));
     const demo = 'shared/cloud-recording-demo.js';
     if (area === 'leads') assert(!files.includes(demo));
     else {
@@ -56,10 +58,10 @@ for (const area of ['session', 'leads', 'store-dashboard', 'sales-dashboard', 'f
     assert(index('date-filter-component-utils.js') < index('shared/unified-dashboard.js'));
     assert(index('shared/unified-dashboard.js') < index('app-runtime.js'));
     const sharedVersions = {
-      'shared/unified-data.js': appVersion,
+      'shared/unified-data.js': sceneVersion,
       'shared/chart-palette.js': chartVersion,
       'shared/unified-dashboard.js': appVersion,
-      'shared/linked-demo-data.js': appVersion,
+      'shared/linked-demo-data.js': sceneVersion,
       'date-filter-component-utils.js': allTimeVersion,
       'app-runtime.js': appVersion
     };
@@ -72,13 +74,13 @@ for (const area of ['session', 'leads', 'store-dashboard', 'sales-dashboard', 'f
     assert.equal(new URL(entry, 'https://prototype.example/').searchParams.get('v'), appVersion);
     assert(index('shared/chart-palette.js') < index('shared/unified-dashboard.js'));
     if (area === 'leads') {
-      assert.equal(new URL(urls[index('leads/leads-modern-runtime.js')], 'https://prototype.example/').searchParams.get('v'), appVersion);
+      assert.equal(new URL(urls[index('leads/leads-modern-runtime.js')], 'https://prototype.example/').searchParams.get('v'), sceneVersion);
     }
     if (area === 'factory-dashboard') {
       assert.equal(new URL(urls[index('device-management/visit-organization-filter.js')], 'https://prototype.example/').searchParams.get('v'), '20261110-organization-brand-options-v1');
     }
     if (area === 'session') {
-      assert.equal(new URL(urls[index('session/session-real-runtime.js')], 'https://prototype.example/').searchParams.get('v'), appVersion);
+      assert.equal(new URL(urls[index('session/session-real-runtime.js')], 'https://prototype.example/').searchParams.get('v'), sceneVersion);
     }
   });
 }

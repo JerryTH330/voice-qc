@@ -22,8 +22,8 @@ window.__AI_QC_DEFAULT_ROUTE = 'dashboard';
     "./organization-filter.js?v=20261109-dashboard-path-labels-v1",
     "./business-filters.js?v=20261214-scene-return-v1",
     "../shared/chart-palette.js?v=20261124-chart-palette-v1",
-    "../shared/unified-dashboard.js?v=20261214-scene-return-v1",
-    "../app-runtime.js?v=20261214-scene-return-v1"
+    "../shared/unified-dashboard.js?v=20261214-sales-date-v1",
+    "../app-runtime.js?v=20261214-sales-date-v1"
 ];
   const loadNext = (index) => {
     if (index >= scripts.length) return;

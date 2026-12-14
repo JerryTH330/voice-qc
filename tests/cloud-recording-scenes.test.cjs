@@ -144,39 +144,44 @@ test('recording list keeps a full source selected, removes only invalid values a
   assert.equal(h.host.querySelector('[data-sr-trigger="scenario"]').textContent,'请选择业务场景');
 });
 
-test('fixed subjects use the store brand and cloud-only choices survive tab changes, never leaking into badges', t => {
-  const h = setup('sales','dcc');
-  const scenes = () => items(h,'[data-ssb-option]','ssbOption');
-  h.click('[data-ssb-trigger]');
-  assert.deepEqual(scenes(),aion);
-  h.click('[data-ssb-option="未分类"]');
-  const a = h.controller;
-  assert.equal(a.result.metrics.recordingCount,6);
-  assert.equal(a.result.metrics.qualifiedRate,75);
-  assert.equal(a.result.metrics.hitRate,78.75);
-  assert.equal(h.host.querySelector('#trendChart').dataset.recordingTotal,'6');
-  assert(a.result.leads.every(row=>row.qcScene==='未分类'));
-  h.click('[data-route="sales-advisor"]');
-  assert(!h.host.querySelector('[data-ssb-trigger]'));
-  assert(h.window.__unifiedDashboardController.result.recordings.every(r=>r.source==='工牌'));
-  h.click('[data-route="sales-dcc"]');
-  const restored = h.window.__unifiedDashboardController;
-  assert.deepEqual([...restored.state.scenes],['未分类']);
-  assert.equal(restored.result.metrics.recordingCount,6);
-  h.click('[data-unified-reset]');
-  assert.equal(restored.result.metrics.recordingCount,12);
-  restored.destroy();
+test('sales ignores stale scene selections and includes all cloud scenes across source changes', t => {
+  const saved = {startDate:'',endDate:'',page:1,pageSize:10,intent:'all',completed:[],scenes:['未分类'],models:[]};
+  const h = setup('sales','dcc',{saved:{'sales-dcc':saved}});
+  t.after(()=>h.window.__unifiedDashboardController.destroy());
+  for (const [index,role] of ['dcc','advisor','dcc'].entries()) {
+    if (index) h.click('[data-route="sales-'+role+'"]');
+    const a = h.window.__unifiedDashboardController;
+    assert(!h.host.querySelector('#salesReviewSceneControl,[data-sales-business-control],[data-ssb-trigger]'));
+    assert.equal(h.host.querySelectorAll('[data-unified-date-trigger]').length,1);
+    assert.equal(h.host.querySelectorAll('[data-unified-reset]').length,1);
+    assert.deepEqual([...a.state.scenes],[]);
+    if (role === 'advisor') {
+      assert(a.result.recordings.length > 0 && a.result.recordings.every(r=>r.source==='工牌'));
+    } else {
+      assert.equal(a.result.metrics.cloudCount,12);
+      assert.equal(h.host.querySelector('#trendChart').dataset.recordingTotal,'12');
+      assert.deepEqual(new Set(a.result.leads.map(row=>row.qcScene)),new Set(['未分类','线索跟进']));
+    }
+  }
+});
 
+test('Trumpchi sales includes lead follow-up and only the store offers scene selection', t => {
+  const h = setup('sales','dcc');
+  t.after(()=>h.controller.destroy());
   const {storeId,advisorId} = h.window.AIQCData.recordings.find(r=>r.cloudDemo && r.brand==='传祺');
   for (const kind of ['sales','store']) {
     const subject = setup(kind,'dcc',{subject:{storeId,advisorId}});
     t.after(()=>subject.controller.destroy());
-    const key=kind==='store'?'sdb':'ssb';
-    subject.click('[data-'+key+'-trigger="scene"]');
-    assert.deepEqual(items(subject,'[data-'+key+'-option]',key+'Option'),kind==='store'?[...gac,...badge]:gac);
-    subject.click('[data-'+key+'-option="线索跟进"]');
-    assert(subject.controller.result.recordings.length>0);
-    assert(subject.controller.result.recordings.every(row=>row.storeId===storeId && row.scenario==='线索跟进'));
+    if (kind==='store') {
+      subject.click('[data-sdb-trigger="scene"]');
+      assert.deepEqual(items(subject,'[data-sdb-option]','sdbOption'),[...gac,...badge]);
+      subject.click('[data-sdb-option="线索跟进"]');
+      assert(subject.controller.result.recordings.every(row=>row.storeId===storeId && row.scenario==='线索跟进'));
+    } else {
+      assert(!subject.host.querySelector('[data-ssb-trigger]'));
+      assert(subject.controller.result.recordings.every(row=>row.advisorId===advisorId && row.source==='云外呼'));
+    }
+    assert(subject.controller.result.recordings.some(row=>row.scenario==='线索跟进'));
   }
 });
 
@@ -185,36 +190,32 @@ test('removing the optional data script restores original volumes and hides only
   t.after(()=>h.controller.destroy());
   assert.equal(h.window.AIQCData.recordings.length,5315);
   assert.equal(h.controller.result.metrics.recordingCount,0);
-  h.click('[data-ssb-trigger]');
-  assert.deepEqual(items(h,'[data-ssb-option]','ssbOption'),base);
+  assert(!h.host.querySelector('[data-ssb-trigger]'));
   assert.deepEqual([...h.window.AIQCData.sceneNames],[...base,...badge]);
 });
 
 test('dashboard scene groups toggle independently and reflect partial selections', t => {
-  for (const kind of ['factory','store','sales']) {
+  for (const kind of ['factory','store']) {
     const h = setup(kind, 'dcc');
     t.after(() => h.controller.destroy());
-    const key = kind === 'sales' ? 'ssb' : 'sdb';
     if (kind === 'factory') h.click('[data-sd-collapse]');
-    h.click('[data-'+key+'-trigger="scene"]');
+    h.click('[data-sdb-trigger="scene"]');
     const cloud = '[data-scene-group="云外呼"]';
-    const summary = () => h.host.querySelector('[data-'+key+'-trigger="scene"]').textContent.trim();
+    const summary = () => h.host.querySelector('[data-sdb-trigger="scene"]').textContent.trim();
     const groupState = () => h.host.querySelector(cloud).getAttribute('aria-pressed');
-    assert.deepEqual(items(h, '[data-scene-group]', 'sceneGroup'), kind === 'sales' ? ['云外呼'] : ['云外呼','工牌']);
+    assert.deepEqual(items(h, '[data-scene-group]', 'sceneGroup'), ['云外呼','工牌']);
     assert.equal(groupState(),'false');
-    h.click('[data-'+key+'-option="未分类"]');
+    h.click('[data-sdb-option="未分类"]');
     assert.equal(groupState(),'mixed');
     assert.equal(summary(),'未分类');
     h.click(cloud);
     assert.equal(groupState(),'true');
     assert.equal(summary(),'云外呼');
     assert.deepEqual(new Set(h.controller.state.scenes),new Set(aion));
-    if (kind !== 'sales') {
-      h.click('[data-scene-group="工牌"]');
-      assert.equal(summary(),'全部');
-    }
+    h.click('[data-scene-group="工牌"]');
+    assert.equal(summary(),'全部');
     h.click(cloud);
-    assert.equal(summary(),kind === 'sales' ? '请选择业务场景' : '工牌');
-    assert.deepEqual([...h.controller.state.scenes],kind === 'sales' ? [] : badge);
+    assert.equal(summary(),'工牌');
+    assert.deepEqual([...h.controller.state.scenes],badge);
   }
 });

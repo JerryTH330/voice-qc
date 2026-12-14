@@ -35,8 +35,10 @@ for(const role of ['dcc','advisor'])test(`sales ${role} retains its own KPI, sum
   if (role === 'dcc') {
     assert.deepEqual(labels(hero, '.hm-value'), ['12条', '76.2%', '3.2min', '—']);
     assert.deepEqual(labels(hero, '.hm-value small'), ['条', '%', 'min']);
-    h.click('[data-ssb-trigger="scene"]');
-    h.click('[data-ssb-option="首触跟进"]');
+    assert(!h.host.querySelector('#salesReviewSceneControl,[data-sales-business-control],[data-ssb-trigger]'));
+    a.state.startDate = '2099-01-01';
+    a.state.endDate = '2099-01-01';
+    a.render();
     assert.deepEqual(labels(hero, '.hm-value'), ['0条', '—', '—', '—']);
     assert.deepEqual(labels(hero, '.hm-value small'), ['条']);
     assert.equal(hero.querySelectorAll('.hm-trend').length, 0);

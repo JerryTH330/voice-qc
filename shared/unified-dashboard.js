@@ -86,7 +86,7 @@
     const state = saved[stateKey] ||= { ...allDates,scenes:[],models:[],intent:'all',sort:'recordingCount',descending:true,page:1,pageSize:10,timeMode:'followup',completed:[] };
     if(subject)state.subjectKey=subject.key;
     if (sales) {
-      if (source === '工牌') state.scenes = [];
+      state.scenes = [];
       state.models = [];
     }
     else if(subject?.store){const values=new Set(data.modelOptions([subject.store.brand]).map(option=>option.value));state.models=state.models.filter(value=>values.has(value));}
@@ -104,8 +104,8 @@
       state.organization=JSON.parse(JSON.stringify(model.applied));
     }
     const selectedBrands = () => subject ? [subject.store?.brand] : model.applied.brand.map(id=>id.replace(/^brand:/,''));
-    let sceneOptions = data.sceneCatalog.options(selectedBrands(), source);
-    state.scenes = data.sceneCatalog.reconcile(state.scenes || [], [], sceneOptions);
+    let sceneOptions = sales ? [] : data.sceneCatalog.options(selectedBrands(), source);
+    if (!sales) state.scenes = data.sceneCatalog.reconcile(state.scenes || [], [], sceneOptions);
     let filterRoot,businessRoot,dateHost;
     if(kind==='factory') {
       filterRoot=node('factoryOrgControlSlot');
@@ -113,9 +113,6 @@
       businessRoot.innerHTML='<div data-store-business-control="scene"></div><div data-store-business-control="model"></div><div class="fo-control badge-field-filter fo-date-control" id="unifiedStatisticsDate"></div>';
     } else if(sales) {
       filterRoot=root.querySelector('[data-sales-organization-filters]');businessRoot=root.querySelector('.sales-role-nav-filters');
-      const sceneHost = node('salesReviewSceneControl');
-      if (source === '云外呼') sceneHost.innerHTML = '<div data-sales-business-control="scene"></div>';
-      else sceneHost.remove();
       dateHost=node('salesRecommendDateControl');
     } else {filterRoot=node('storeDashboardOrganizationFilters');businessRoot=node('storeDashboardBusinessFilters');}
     function closeDate() { if(!dateOpen)return; dateOpen=false;renderDate(); }
@@ -164,9 +161,6 @@
     };
     if (!sales) business = global.StoreDashboardBusinessFilters.mount({
       ...businessConfig, sceneOptions: () => sceneOptions, modelOptions: () => data.modelOptions(selectedBrands())
-    });
-    else if (source === '云外呼') business = global.SalesBusinessSceneFilter.mount({
-      ...businessConfig, sceneOptions
     });
     if(sales)sourceTabs=global.SalesSourceTabs.mount(root.querySelector('.role-page-switch'));
     function range(days) {
